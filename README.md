@@ -4,19 +4,25 @@ App de Mac para a Marina Aguiar (planejadora financeira) acompanhar clientes, en
 
 - **SwiftUI + SwiftData**, macOS 14 ou mais novo.
 - Os dados ficam **só no Mac**, dentro do contêiner do app. Não há servidor nem coleta de dados.
-- O app usa App Sandbox, com acesso apenas aos arquivos que a usuária escolhe (planilhas anexadas, backup, CSV).
+- O app usa App Sandbox, com acesso apenas aos arquivos que a usuária escolhe (planilhas anexadas, backup, CSV) e à internet só para buscar o endereço pelo CEP (serviço gratuito ViaCEP; só os números do CEP saem do Mac).
+- Código em inglês; textos da interface em português.
 
 ## O que já funciona
 
 | Tela | O que faz |
 |---|---|
-| Clientes (inicial) | Tabela com nome e nº do cliente, último contato (data, meio, há quantos dias), aniversário, UF, tipo, telefone/e-mail e encontros. Busca, ordenação por coluna e um clique para abrir o cliente. |
-| Filtros na barra lateral | Grupos recolhíveis (fechados por padrão): estados com mais clientes, tipo, e "Atenção" (sem contato há 30+ dias, aniversário em 30 dias, sem encontros, arquivados). |
-| Arquivo do cliente | "Dados do cliente" recolhido. Planilha (link do Google Sheets ou arquivo anexado). Encontros com anotações. Histórico de contatos com o último em destaque. Presentes com data. |
-| Encontro | Só é salvo como feito com **anotações e planilha**. Sem elas, vira rascunho. A contagem de encontros é automática. |
+| Clientes (inicial) | Tabela com nome e nº do cliente, último contato (data, meio, há quantos dias), aniversário, UF, tipo, telefone/e-mail e encontros. Busca, ordenação por coluna, seta indicando que a linha abre o cliente e um clique para abrir. Botão direito: registrar contato, novo encontro, registrar presente, abrir o WhatsApp, escrever e-mail, editar e arquivar. |
+| Filtros na barra lateral | Grupos recolhíveis (fechados por padrão): estados com mais clientes, tipo, e "Atenção" (**Hora de falar**, aniversário em 30 dias, sem encontros, arquivados). |
+| Paquerinhas | Quem ainda não fechou, mas está a caminho. Lista própria (sem número de cliente), com um **aviso no topo** de quem está na hora de falar: WhatsApp e "Registrar contato" ali mesmo. "Virou cliente!" dá o próximo nº e leva a pessoa para Clientes. Nova paquerinha: ⇧⌘N. |
+| Lembretes de contato | Cada cliente ou paquerinha pode ter seu prazo ("falar a cada 15 dias"); sem prazo próprio, vale o padrão de Ajustes (clientes 1 mês, paquerinhas 1 semana). Passado o prazo desde o último contato, entra em "Hora de falar". No encontro dá para combinar a data de retomar. **O app não manda notificações**: os avisos ficam dentro dele. |
+| Arquivo do cliente | "Dados do cliente" recolhido. Planilha **opcional** (link de qualquer lugar ou arquivo anexado, adicionados por botão). Encontros com anotações. Histórico de contatos com o último em destaque. Presentes com data. |
+| Cadastro | Máscaras em telefone, e-mail, CEP e aniversário. O CEP preenche endereço, bairro, cidade e UF sozinho. |
+| Encontro | É salvo como feito com **anotações**; sem elas, vira rascunho. A planilha é opcional. A contagem de encontros é automática. |
+| Modais | Todos usam o componente `FormSheet` (título, cliente, Esc cancela, Return confirma). |
 | Aniversários | Próximos aniversários, inclusive de cada pessoa dos casais, com atalho para registrar presente. |
 | Presentes | Todos os presentes enviados, com total gasto. |
-| Ajustes (⌘,) | Próximo nº de cliente, backup e restauração em JSON, importar clientes de CSV e exportar a lista de clientes em CSV. |
+| Modo claro e escuro | Botão de lua e sol ao lado do + em todas as telas (⇧⌘L), com animação de meia-volta e mola; com "Reduzir movimento", só esmaece. O app lembra a escolha. |
+| Ajustes (⌘,) | Aparência (igual ao Mac, claro ou escuro), próximo nº de cliente, prazos padrão dos lembretes, backup e restauração em JSON, importar clientes de CSV e exportar a lista de clientes em CSV. |
 
 **Número e ID:** o *número do cliente* é a ordem de chegada (26, 30…). Ele é sugerido automaticamente, pode ser editado, nunca se repete e nunca é reaproveitado. Além dele, cada cliente tem um `id` (UUID) interno, gerado no cadastro e que nunca muda. Ele aparece nos dados do cliente.
 
@@ -24,12 +30,29 @@ App de Mac para a Marina Aguiar (planejadora financeira) acompanhar clientes, en
 
 ```
 OndeAnotar/
-├─ App/OndeAnotarApp.swift        janela, menu (⌘N novo cliente) e Ajustes
-├─ Models/                        Cliente, Pessoa, Encontro, Contato, Presente (SwiftData)
-├─ Services/                      numeração, datas, backup, CSV, filtros, dados de exemplo
-├─ Views/                         lista, arquivo do cliente, formulários, aniversários, presentes, ajustes
+├─ App/OndeAnotarApp.swift        janela, menu (⌘N novo cliente, ⇧⌘N nova paquerinha) e Ajustes
+├─ Models/                        Client, Person, Meeting, Contact, Gift (SwiftData)
+├─ Services/                      numeração, datas, máscaras, CEP, lembretes, backup, CSV, filtros, dados de exemplo
+├─ Views/
+│  ├─ Components/                 FormSheet, ClientSheet + ClientActions, MaskedTextField,
+│  │                              OptionalLinkField, Card, Tag, FilterChip, DisclosureIndicator
+│  ├─ Clients/ Prospects/ Meetings/ Contacts/ Gifts/
+│  └─ BirthdaysView, SettingsView, ContentView
 └─ Resources/                     cores da marca (claro e escuro), ícone, fonte Bowlby One SC, PrivacyInfo
+OndeAnotarTests/                  testes (Swift Testing)
+brand/                            ícone em SVG (opção B, espiral e lápis) e PNG 1024
+scripts/                          render-icon.swift, release.sh, ExportOptions.plist
+.claude/agents/                   agentes: ci-cd, test-engineer, ui-ux-reviewer, swift-best-practices
+.github/workflows/ci.yml          build e testes a cada push
 ```
+
+**Testes:** `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' test`
+
+**Ícone:** edite `brand/icon.svg` e rode `swift scripts/render-icon.swift`.
+
+**Design:** todas as telas e o ícone estão no canvas "Onde Anotar — identidade visual" (https://claude.ai/artifact/SSeEL1PkbFyXaBELA9VHuq).
+
+**Banco de dados:** a partir do build 2 o banco se chama `OndeAnotarStore`. O build 1 usava outro formato; os dados de teste dele não aparecem no build 2.
 
 Os modelos já seguem as regras do iCloud (CloudKit): tudo tem valor padrão, não há atributos únicos e os relacionamentos são opcionais. Para sincronizar entre Macs no futuro, basta ligar a capacidade iCloud.
 
@@ -37,7 +60,7 @@ O projeto usa pastas sincronizadas do Xcode: um arquivo novo dentro de `OndeAnot
 
 ## Testar com dados de exemplo
 
-Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória** com 5 clientes inventados e não grava nada. No Xcode, vá em *Product → Scheme → Edit Scheme → Run → Arguments* e adicione `-demo`. Com `-abrir 30`, o app já abre no cliente nº 30. Esses argumentos não existem na versão enviada à App Store.
+Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória** com 5 clientes inventados e não grava nada. No Xcode, vá em *Product → Scheme → Edit Scheme → Run → Arguments* e adicione `-demo`. Com `-open 30`, o app já abre no cliente nº 30. Esses argumentos não existem na versão enviada à App Store.
 
 ## Enviar para a App Store
 
@@ -49,11 +72,11 @@ Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória
    - Idioma principal: **Português (Brasil)**
    - Bundle ID: o mesmo do passo 2
    - SKU: qualquer código, por exemplo `onde-anotar-mac`
-4. **Enviar o build:** no Xcode, escolha *Any Mac* como destino → *Product → Archive* → *Distribute App → App Store Connect → Upload*.
+4. **Enviar o build:** `scripts/release.sh` (roda os testes, arquiva e envia). Ou no Xcode: *Any Mac* → *Product → Archive* → *Distribute App → App Store Connect → Upload*.
 5. **Testar antes:** o build aparece no **TestFlight**. Adicione a Marina como testadora para ela instalar no Mac dela antes de publicar.
 6. **Ficha da loja:**
    - Categoria: Negócios (já está no app).
-   - Privacidade: **"Dados não coletados"**, porque nada sai do Mac.
+   - Privacidade: **"Dados não coletados"**: os dados ficam no Mac; só o CEP digitado é consultado no ViaCEP, sem identificar ninguém.
    - Capturas de tela: rode com `-demo` e capture a janela em 2880×1800 ou 1440×900.
    - Criptografia: já declarada como isenta (`ITSAppUsesNonExemptEncryption = NO`).
 7. **Versões seguintes:** aumente *Build* (`CURRENT_PROJECT_VERSION`) a cada envio e *Version* (`MARKETING_VERSION`) a cada lançamento.
@@ -63,7 +86,6 @@ Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória
 ## Próximos passos (fases 2 e 3 do plano)
 
 - Backup automático diário para uma pasta escolhida (hoje o backup é manual, em Ajustes).
-- Lembretes de aniversário com notificações do macOS.
 - Planilha do Google aberta dentro do app e, depois, leitura de números pela API do Google.
 - Sincronização pelo iCloud entre Macs.
 - Exportar o resumo de um encontro em PDF.

@@ -1,0 +1,230 @@
+import Foundation
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Full JSON backup: every client with people, meetings, contacts, gifts and attached
+/// spreadsheets. Restoring never deletes anything: it only adds clients whose ID is new.
+enum BackupService {
+    struct Archive: Codable {
+        var version = 3
+        var exportedAt: Date
+        var highestIssuedNumber: Int
+        var clients: [ClientRecord]
+    }
+
+    struct ClientRecord: Codable {
+        var id: UUID
+        var number: Int
+        var name: String
+        var kind: String
+        var gender: String
+        var birthday: Date?
+        var phone: String
+        var email: String
+        var postalCode: String
+        var street: String
+        var streetNumber: String
+        var complement: String
+        var neighborhood: String
+        var city: String
+        var stateCode: String
+        var notes: String
+        var isArchived: Bool
+        var createdAt: Date
+        var spreadsheetURL: String
+        var spreadsheetName: String
+        var spreadsheetFile: Data?
+        var spreadsheetFileName: String
+        var people: [PersonRecord]
+        var meetings: [MeetingRecord]
+        var contacts: [ContactRecord]
+        var gifts: [GiftRecord]
+        // Added in version 3; missing in older backups.
+        var stage: String?
+        var convertedAt: Date?
+        var contactIntervalDays: Int?
+        var remindersEnabled: Bool?
+    }
+
+    struct PersonRecord: Codable {
+        var id: UUID, name: String, gender: String, birthday: Date?, phone: String, email: String, position: Int
+    }
+
+    struct MeetingRecord: Codable {
+        var id: UUID, number: Int, date: Date, notes: String, spreadsheetURL: String, isDraft: Bool, createdAt: Date
+        var nextContactDate: Date?
+    }
+
+    struct ContactRecord: Codable {
+        var id: UUID, date: Date, channel: String, summary: String
+    }
+
+    struct GiftRecord: Codable {
+        var id: UUID, date: Date, title: String, occasion: String, value: Double?
+    }
+
+    struct RestoreResult {
+        var imported = 0
+        var alreadyPresent = 0
+        var numberConflicts: [Int] = []
+        var highestNumber = 0
+
+        var message: String {
+            var m = "\(imported) cliente(s) restaurado(s)."
+            if alreadyPresent > 0 { m += " \(alreadyPresent) já estavam no app e foram mantidos." }
+            if !numberConflicts.isEmpty {
+                m += " Não restaurados porque o número já é de outro cliente: "
+                m += numberConflicts.map { "nº \($0)" }.joined(separator: ", ") + "."
+            }
+            return m
+        }
+    }
+
+    static func export(_ clients: [Client], highestIssued: Int) throws -> Data {
+        let records = clients.sorted { $0.number < $1.number }.map { c in
+            ClientRecord(
+                id: c.id, number: c.number, name: c.name, kind: c.kindRaw, gender: c.genderRaw,
+                birthday: c.birthday, phone: c.phone, email: c.email, postalCode: c.postalCode,
+                street: c.street, streetNumber: c.streetNumber, complement: c.complement,
+                neighborhood: c.neighborhood, city: c.city, stateCode: c.stateCode, notes: c.notes,
+                isArchived: c.isArchived, createdAt: c.createdAt, spreadsheetURL: c.spreadsheetURL,
+                spreadsheetName: c.spreadsheetName, spreadsheetFile: c.spreadsheetFile,
+                spreadsheetFileName: c.spreadsheetFileName,
+                people: c.sortedPeople.map {
+                    PersonRecord(id: $0.id, name: $0.name, gender: $0.genderRaw, birthday: $0.birthday,
+                                 phone: $0.phone, email: $0.email, position: $0.position)
+                },
+                meetings: (c.meetings ?? []).map {
+                    MeetingRecord(id: $0.id, number: $0.number, date: $0.date, notes: $0.notes,
+                                  spreadsheetURL: $0.spreadsheetURL, isDraft: $0.isDraft, createdAt: $0.createdAt,
+                                  nextContactDate: $0.nextContactDate)
+                },
+                contacts: (c.contacts ?? []).map {
+                    ContactRecord(id: $0.id, date: $0.date, channel: $0.channelRaw, summary: $0.summary)
+                },
+                gifts: (c.gifts ?? []).map {
+                    GiftRecord(id: $0.id, date: $0.date, title: $0.title, occasion: $0.occasion, value: $0.value)
+                },
+                stage: c.stageRaw,
+                convertedAt: c.convertedAt,
+                contactIntervalDays: c.contactIntervalDays,
+                remindersEnabled: c.remindersEnabled
+            )
+        }
+        let highest = max(highestIssued, clients.map(\.number).max() ?? 0)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(Archive(exportedAt: .now, highestIssuedNumber: highest, clients: records))
+    }
+
+    static func restore(_ data: Data, into context: ModelContext) throws -> RestoreResult {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let archive = try decoder.decode(Archive.self, from: data)
+        let existing = try context.fetch(FetchDescriptor<Client>())
+        var ids = Set(existing.map(\.id))
+        var numbers = Set(existing.map(\.number))
+        var result = RestoreResult(highestNumber: archive.highestIssuedNumber)
+
+        for record in archive.clients {
+            if ids.contains(record.id) { result.alreadyPresent += 1; continue }
+            let stage = record.stage.flatMap(ClientStage.init(rawValue:)) ?? .client
+            if stage == .client, numbers.contains(record.number) {
+                result.numberConflicts.append(record.number)
+                continue
+            }
+
+            let client = Client(number: record.number, name: record.name, stage: stage)
+            context.insert(client)
+            client.id = record.id
+            client.kindRaw = record.kind
+            client.genderRaw = record.gender
+            client.birthday = record.birthday
+            client.phone = record.phone
+            client.email = record.email
+            client.postalCode = record.postalCode
+            client.street = record.street
+            client.streetNumber = record.streetNumber
+            client.complement = record.complement
+            client.neighborhood = record.neighborhood
+            client.city = record.city
+            client.stateCode = record.stateCode
+            client.notes = record.notes
+            client.isArchived = record.isArchived
+            client.createdAt = record.createdAt
+            client.spreadsheetURL = record.spreadsheetURL
+            client.spreadsheetName = record.spreadsheetName
+            client.spreadsheetFile = record.spreadsheetFile
+            client.spreadsheetFileName = record.spreadsheetFileName
+            client.convertedAt = record.convertedAt
+            client.contactIntervalDays = record.contactIntervalDays ?? 0
+            client.remindersEnabled = record.remindersEnabled ?? true
+
+            for p in record.people {
+                let person = Person(name: p.name, position: p.position)
+                context.insert(person)
+                person.id = p.id
+                person.genderRaw = p.gender
+                person.birthday = p.birthday
+                person.phone = p.phone
+                person.email = p.email
+                person.client = client
+            }
+            for m in record.meetings {
+                let meeting = Meeting()
+                context.insert(meeting)
+                meeting.id = m.id
+                meeting.number = m.number
+                meeting.date = m.date
+                meeting.notes = m.notes
+                meeting.spreadsheetURL = m.spreadsheetURL
+                meeting.isDraft = m.isDraft
+                meeting.createdAt = m.createdAt
+                meeting.nextContactDate = m.nextContactDate
+                meeting.client = client
+            }
+            for k in record.contacts {
+                let contact = Contact()
+                context.insert(contact)
+                contact.id = k.id
+                contact.date = k.date
+                contact.channelRaw = k.channel
+                contact.summary = k.summary
+                contact.client = client
+            }
+            for g in record.gifts {
+                let gift = Gift()
+                context.insert(gift)
+                gift.id = g.id
+                gift.date = g.date
+                gift.title = g.title
+                gift.occasion = g.occasion
+                gift.value = g.value
+                gift.client = client
+            }
+            ids.insert(record.id)
+            if stage == .client { numbers.insert(record.number) }
+            result.imported += 1
+        }
+        try context.save()
+        return result
+    }
+}
+
+/// Generic document used to export JSON or CSV through the macOS save panel.
+struct ExportedFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.json, .commaSeparatedText] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}

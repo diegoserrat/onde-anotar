@@ -1,205 +1,225 @@
 import SwiftData
 import SwiftUI
 
-enum SecaoSidebar: Hashable {
-    case clientes, aniversarios, presentes
+enum SidebarSection: Hashable {
+    case clients, prospects, birthdays, gifts
 }
 
 struct ContentView: View {
-    @Environment(EstadoApp.self) private var estado
-    @Query(sort: \Cliente.numero, order: .reverse) private var clientes: [Cliente]
-    @State private var secao: SecaoSidebar? = .clientes
-    @State private var filtros = Filtros()
-    @State private var caminho: [UUID] = []
+    @Environment(AppState.self) private var appState
+    @Query(sort: \Client.number, order: .reverse) private var clients: [Client]
+    @State private var section: SidebarSection? = .clients
+    @State private var filters = ClientFilters()
+    @State private var path: [UUID] = []
+
+    @AppStorage(ReminderSettings.Keys.clientIntervalDays)
+    private var clientIntervalDays = ReminderSettings.defaultClientIntervalDays
+    @AppStorage(ReminderSettings.Keys.prospectIntervalDays)
+    private var prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+
+    private var settings: ReminderSettings {
+        ReminderSettings(clientIntervalDays: clientIntervalDays, prospectIntervalDays: prospectIntervalDays)
+    }
+
+    private var customers: [Client] { clients.filter { !$0.isProspect } }
+    private var prospects: [Client] { clients.filter(\.isProspect) }
+
+    /// Picking a section in the sidebar closes any open client; changing it in code doesn't.
+    private var sectionSelection: Binding<SidebarSection?> {
+        Binding(get: { section }, set: { section = $0; path = [] })
+    }
 
     var body: some View {
-        @Bindable var estado = estado
+        @Bindable var appState = appState
         NavigationSplitView {
-            Sidebar(secao: $secao, filtros: filtros, clientes: clientes) {
-                secao = .clientes
-                caminho = []
+            Sidebar(section: sectionSelection, filters: filters, clients: customers,
+                    prospectCount: prospects.filter { !$0.isArchived }.count,
+                    dueProspectCount: prospects.filter { $0.isContactDue(settings) }.count,
+                    settings: settings) {
+                section = .clients
+                path = []
             }
             .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 340)
         } detail: {
-            NavigationStack(path: $caminho) {
+            NavigationStack(path: $path) {
                 Group {
-                    switch secao ?? .clientes {
-                    case .clientes:
-                        ListaClientesView(clientes: clientes, filtros: filtros, abrir: abrir)
-                    case .aniversarios:
-                        AniversariosView(clientes: clientes, abrir: abrir)
-                    case .presentes:
-                        PresentesView(abrir: abrir)
+                    switch section ?? .clients {
+                    case .clients:
+                        ClientListView(clients: customers, filters: filters, open: open)
+                    case .prospects:
+                        ProspectsView(prospects: prospects, open: open)
+                    case .birthdays:
+                        BirthdaysView(clients: clients, open: open)
+                    case .gifts:
+                        GiftsView(open: open)
                     }
                 }
                 .navigationDestination(for: UUID.self) { id in
-                    if let c = clientes.first(where: { $0.id == id }) {
-                        ArquivoClienteView(cliente: c)
+                    if let client = clients.first(where: { $0.id == id }) {
+                        ClientDetailView(client: client)
                     } else {
                         ContentUnavailableView("Cliente não encontrado", systemImage: "person.crop.circle.badge.questionmark")
                     }
                 }
             }
         }
-        .onChange(of: secao) { caminho = [] }
         #if DEBUG
         .onAppear {
-            // Teste e capturas de tela: -abrir 30 abre o arquivo do cliente nº 30.
-            let args = CommandLine.arguments
-            if let i = args.firstIndex(of: "-abrir"), i + 1 < args.count, let n = Int(args[i + 1]),
-               let c = clientes.first(where: { $0.numero == n }) {
-                caminho = [c.id]
+            // Testing and screenshots: -open 30 opens client nº 30.
+            let arguments = CommandLine.arguments
+            if let i = arguments.firstIndex(of: "-open"), i + 1 < arguments.count, let number = Int(arguments[i + 1]),
+               let client = clients.first(where: { $0.number == number }) {
+                path = [client.id]
             }
         }
         #endif
-        .sheet(isPresented: $estado.novoCliente) {
-            ClienteFormView(cliente: nil) { novo in
-                secao = .clientes
-                caminho = [novo.id]
+        .appliesAppAppearance(appearance)
+        .sheet(item: $appState.newRecord) { stage in
+            ClientFormView(client: nil, stage: stage) { created in
+                section = created.isProspect ? .prospects : .clients
+                path = [created.id]
             }
         }
     }
 
-    private func abrir(_ c: Cliente) {
-        caminho.append(c.id)
+    private func open(_ client: Client) {
+        path.append(client.id)
     }
 }
 
 struct Sidebar: View {
-    @Binding var secao: SecaoSidebar?
-    var filtros: Filtros
-    let clientes: [Cliente]
-    var aoFiltrar: () -> Void
+    @Binding var section: SidebarSection?
+    var filters: ClientFilters
+    /// Clients only; prospects have their own screen.
+    let clients: [Client]
+    let prospectCount: Int
+    let dueProspectCount: Int
+    let settings: ReminderSettings
+    var onFilter: () -> Void
 
-    // Os grupos de filtros começam fechados e lembram como a Marina os deixou.
-    @AppStorage("filtros.uf.aberto") private var ufAberto = false
-    @AppStorage("filtros.tipo.aberto") private var tipoAberto = false
-    @AppStorage("filtros.atencao.aberto") private var atencaoAberto = false
+    // Filter groups start collapsed and remember how Marina left them.
+    @AppStorage("filters.state.expanded") private var isStateExpanded = false
+    @AppStorage("filters.kind.expanded") private var isKindExpanded = false
+    @AppStorage("filters.attention.expanded") private var isAttentionExpanded = false
 
-    private var ativos: [Cliente] { clientes.filter { !$0.arquivado } }
+    private var active: [Client] { clients.filter { !$0.isArchived } }
 
-    private var estadosTop: [(uf: String, total: Int)] {
-        var contagem: [String: Int] = [:]
-        for c in ativos where !c.uf.isEmpty {
-            contagem[c.uf, default: 0] += 1
+    private var topStates: [(code: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for client in active where !client.stateCode.isEmpty {
+            counts[client.stateCode, default: 0] += 1
         }
-        let lista: [(uf: String, total: Int)] = contagem.map { (uf: $0.key, total: $0.value) }
-        let ordenada = lista.sorted { a, b in
-            if a.total != b.total { return a.total > b.total }
-            return a.uf < b.uf
+        let list: [(code: String, count: Int)] = counts.map { (code: $0.key, count: $0.value) }
+        let sorted = list.sorted { a, b in
+            if a.count != b.count { return a.count > b.count }
+            return a.code < b.code
         }
-        return Array(ordenada.prefix(5))
+        return Array(sorted.prefix(5))
     }
 
     var body: some View {
-        List(selection: $secao) {
+        List(selection: $section) {
             Section {
                 Label("Clientes", systemImage: "person.2")
-                    .badge(ativos.count)
-                    .tag(SecaoSidebar.clientes)
+                    .badge(active.count)
+                    .tag(SidebarSection.clients)
+                Label("Paquerinhas", systemImage: "sparkles")
+                    .badge(dueProspectCount > 0 ? Text("\(dueProspectCount)").foregroundStyle(Color.emphasis) : Text("\(prospectCount)"))
+                    .help(dueProspectCount > 0 ? "\(dueProspectCount) na hora de falar" : "")
+                    .tag(SidebarSection.prospects)
                 Label("Aniversários", systemImage: "birthday.cake")
-                    .tag(SecaoSidebar.aniversarios)
+                    .tag(SidebarSection.birthdays)
                 Label("Presentes", systemImage: "gift")
-                    .tag(SecaoSidebar.presentes)
+                    .tag(SidebarSection.gifts)
             }
             Section("Filtros") {
-                grupoEstados
-                grupoTipo
-                grupoAtencao
-                if filtros.ativo {
+                stateGroup
+                kindGroup
+                attentionGroup
+                if filters.isActive {
                     Button("Limpar filtros") {
-                        filtros.limpar()
-                        aoFiltrar()
+                        filters.reset()
+                        onFilter()
                     }
                     .buttonStyle(.link)
-                    .foregroundStyle(Color.destaque)
+                    .foregroundStyle(Color.emphasis)
                 }
             }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
             Text("Onde Anotar")
-                .font(.marca(15))
-                .foregroundStyle(Color.marca)
+                .font(.brand(15))
+                .foregroundStyle(Color.brand)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
+                .accessibilityHidden(true)
         }
     }
 
-    private var grupoEstados: some View {
-        DisclosureGroup(isExpanded: $ufAberto) {
-            if estadosTop.isEmpty {
+    private var stateGroup: some View {
+        DisclosureGroup(isExpanded: $isStateExpanded) {
+            if topStates.isEmpty {
                 Text("Nenhum estado cadastrado").font(.callout).foregroundStyle(.secondary)
             } else {
                 FlowLayout {
-                    ForEach(estadosTop, id: \.uf) { item in
-                        chipEstado(item.uf, total: item.total)
+                    ForEach(topStates, id: \.code) { item in
+                        FilterChip(title: item.code, count: item.count, isSelected: filters.stateCode == item.code) {
+                            filters.stateCode = filters.stateCode == item.code ? nil : item.code
+                            onFilter()
+                        }
                     }
                 }
                 .padding(.vertical, 4)
             }
         } label: {
-            rotulo("Estados com mais clientes", valor: filtros.uf)
+            groupLabel("Estados com mais clientes", value: filters.stateCode)
         }
     }
 
-    private func chipEstado(_ uf: String, total: Int) -> some View {
-        Chip(titulo: uf, contagem: total, ativo: filtros.uf == uf) {
-            filtros.uf = filtros.uf == uf ? nil : uf
-            aoFiltrar()
-        }
-    }
-
-    private var grupoTipo: some View {
-        DisclosureGroup(isExpanded: $tipoAberto) {
+    private var kindGroup: some View {
+        DisclosureGroup(isExpanded: $isKindExpanded) {
             FlowLayout {
-                ForEach(TipoCliente.allCases) { t in
-                    chipTipo(t)
+                ForEach(ClientKind.allCases) { kind in
+                    FilterChip(title: kind.title, count: active.filter { $0.kind == kind }.count,
+                               isSelected: filters.kind == kind) {
+                        filters.kind = filters.kind == kind ? nil : kind
+                        onFilter()
+                    }
                 }
             }
             .padding(.vertical, 4)
         } label: {
-            rotulo("Tipo", valor: filtros.tipo?.titulo)
+            groupLabel("Tipo", value: filters.kind?.title)
         }
     }
 
-    private func chipTipo(_ t: TipoCliente) -> some View {
-        let total = ativos.filter { $0.tipo == t }.count
-        return Chip(titulo: t.titulo, contagem: total, ativo: filtros.tipo == t) {
-            filtros.tipo = filtros.tipo == t ? nil : t
-            aoFiltrar()
-        }
-    }
-
-    private var grupoAtencao: some View {
-        DisclosureGroup(isExpanded: $atencaoAberto) {
+    private var attentionGroup: some View {
+        DisclosureGroup(isExpanded: $isAttentionExpanded) {
             FlowLayout {
-                ForEach(Atencao.allCases) { a in
-                    chipAtencao(a)
+                ForEach(AttentionFilter.allCases) { attention in
+                    let base = attention == .archived ? clients : active
+                    FilterChip(title: attention.title, count: base.filter { attention.matches($0, settings: settings) }.count,
+                               isSelected: filters.attention == attention) {
+                        filters.attention = filters.attention == attention ? nil : attention
+                        onFilter()
+                    }
                 }
             }
             .padding(.vertical, 4)
         } label: {
-            rotulo("Atenção", valor: filtros.atencao == nil ? nil : "1 ativo")
+            groupLabel("Atenção", value: filters.attention == nil ? nil : "1 ativo")
         }
     }
 
-    private func chipAtencao(_ a: Atencao) -> some View {
-        let base: [Cliente] = a == .arquivados ? clientes : ativos
-        let total = base.filter { a.aplica($0) }.count
-        return Chip(titulo: a.titulo, contagem: total, ativo: filtros.atencao == a) {
-            filtros.atencao = filtros.atencao == a ? nil : a
-            aoFiltrar()
-        }
-    }
-
-    private func rotulo(_ titulo: String, valor: String?) -> some View {
+    private func groupLabel(_ title: String, value: String?) -> some View {
         HStack {
-            Text(titulo)
+            Text(title)
             Spacer()
-            if let valor {
-                Text(valor).fontWeight(.semibold).foregroundStyle(Color.destaque)
+            if let value {
+                Text(value).fontWeight(.semibold).foregroundStyle(Color.emphasis)
             }
         }
     }
