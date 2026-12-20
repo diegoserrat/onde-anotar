@@ -42,7 +42,7 @@ Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória
 ## Enviar para a App Store
 
 1. **Abrir no Xcode:** `open OndeAnotar.xcodeproj`.
-2. **Assinatura:** no alvo *OndeAnotar*, aba *Signing & Capabilities*, escolha o seu **Team**. O bundle ID é `com.diegoserrat.OndeAnotar`; troque se preferir outro, antes de criar o app no App Store Connect.
+2. **Assinatura:** no alvo *OndeAnotar*, aba *Signing & Capabilities*, o Team (`J9L37XX4RB`) já vem preenchido. O bundle ID é `com.diego-serrat.ondeanotar`, no mesmo padrão dos outros apps. Não troque depois do primeiro envio.
 3. **App Store Connect:** *Apps → + → Novo app*
    - Plataforma: **macOS**
    - Nome: *Onde Anotar* (precisa estar livre na loja; se não estiver, use algo como "Onde Anotar – Clientes")
