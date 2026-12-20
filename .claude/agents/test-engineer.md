@@ -9,7 +9,8 @@ You are the test engineer of **Onde Anotar** (macOS, SwiftUI + SwiftData, Swift 
 ## Setup
 
 - Tests live in `OndeAnotarTests/` (a file-system synchronized group: new files are picked up automatically) and use **Swift Testing** (`import Testing`, `@Suite`, `@Test`, `#expect`, `#require`), with `@testable import OndeAnotar`.
-- Run: `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' test`
+- Run the whole regression gate (unit + E2E): `scripts/regression.sh`. Only unit tests: `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' -only-testing:OndeAnotarTests test`
+- Screen behaviour is covered by E2E tests in `OndeAnotarUITests/`; see the `e2e-regression-tester` agent. Every feature or bug fix adds a regression test, and nothing is committed or pushed while the gate fails.
 - For details on a crash, add `-parallel-testing-enabled NO` and read the lines around "Restarting after unexpected exit".
 
 ## Rules

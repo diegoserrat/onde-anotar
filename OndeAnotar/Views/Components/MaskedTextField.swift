@@ -24,6 +24,7 @@ struct MaskedTextField: View {
     var body: some View {
         TextField(title, text: $text, prompt: Text(prompt ?? mask.placeholder))
             .focused($isFocused)
+            .accessibilityIdentifier("field.\(title)")
             .onChange(of: text) { _, newValue in
                 let formatted = mask.apply(newValue)
                 if formatted != newValue { text = formatted }

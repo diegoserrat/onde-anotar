@@ -63,6 +63,15 @@ struct SettingsView: View {
                         isImporting = true
                     }
                 }
+                LabeledContent("Cópias automáticas") {
+                    Button("Mostrar no Finder") {
+                        try? FileManager.default.createDirectory(at: StoreBackups.folder, withIntermediateDirectories: true)
+                        NSWorkspace.shared.open(StoreBackups.folder)
+                    }
+                }
+                Text("Antes de cada versão nova abrir os dados, o app guarda uma cópia deles. As \(StoreBackups.keep) cópias mais recentes ficam guardadas.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Planilhas (CSV)") {
@@ -91,7 +100,7 @@ struct SettingsView: View {
             #endif
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 780)
+        .frame(width: 540, height: 840)
         .appliesAppAppearance(appearance)
         .fileExporter(isPresented: $isExporting, document: exportedFile, contentType: exportedType, defaultFilename: exportedName) { result in
             if case .failure(let error) = result { message = error.localizedDescription }

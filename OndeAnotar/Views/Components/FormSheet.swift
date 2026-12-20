@@ -85,11 +85,13 @@ struct FormSheet<Content: View, FooterLeading: View>: View {
             Spacer(minLength: 12)
             Button("Cancelar", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("sheet.cancel")
             ForEach(secondary.indices, id: \.self) { index in
                 actionButton(secondary[index])
             }
             actionButton(primary)
                 .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("sheet.primary")
                 .buttonStyle(.borderedProminent)
         }
         .padding(16)

@@ -89,6 +89,7 @@ struct ClientFormView: View {
             if !isProspect { numberField }
             TextField("Nome", text: $draft.name,
                       prompt: Text(draft.kind == .couple ? "Ex.: Ana e Pedro Lima" : "Nome completo"))
+                .accessibilityIdentifier("client.name")
             Picker("Tipo", selection: $draft.kind) {
                 ForEach(ClientKind.allCases) { Text($0.title).tag($0) }
             }
@@ -106,6 +107,7 @@ struct ClientFormView: View {
     @ViewBuilder
     private var numberField: some View {
         TextField("Nº do cliente", value: $draft.number, format: .number.grouping(.never))
+            .accessibilityIdentifier("client.number")
         if numberInUse {
                 Text("O nº \(String(draft.number)) já é de outro cliente.")
                     .font(.callout)

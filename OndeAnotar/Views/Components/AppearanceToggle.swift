@@ -18,7 +18,7 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 
     /// The choice Marina made last time. It stays the default until she picks another.
-    static func stored(in defaults: UserDefaults = .standard) -> AppAppearance {
+    static func stored(in defaults: UserDefaults = AppDefaults.store) -> AppAppearance {
         defaults.string(forKey: storageKey).flatMap(AppAppearance.init(rawValue:)) ?? .system
     }
 
@@ -64,6 +64,8 @@ struct AppearanceToggleButton: View {
                 .rotationEffect(.degrees(turns * 180))
         }
         .help(showsSun ? "Usar modo claro (⇧⌘L)" : "Usar modo escuro (⇧⌘L)")
+        .accessibilityIdentifier("appearanceToggle")
+        .accessibilityValue(showsSun ? "escuro" : "claro")
         .onAppear {
             showsSun = colorScheme == .dark
             isReady = true

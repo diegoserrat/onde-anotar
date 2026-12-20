@@ -6,6 +6,13 @@ import Observation
 final class AppState {
     /// The registration sheet to open: a new client or a new prospect.
     var newRecord: ClientStage?
+    /// A message shown once when the window opens (e.g. data brought back from build 1).
+    var notice: Notice?
+
+    struct Notice: Equatable {
+        var title: String
+        var message: String
+    }
 }
 
 /// Ready-made "attention" filters in the sidebar.

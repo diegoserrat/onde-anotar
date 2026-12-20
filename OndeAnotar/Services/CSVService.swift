@@ -146,7 +146,7 @@ enum CSVService {
         _ text: String,
         into context: ModelContext,
         highestIssued: Int,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = AppDefaults.store
     ) -> ImportResult {
         var result = ImportResult()
         let all = rows(text)

@@ -28,6 +28,7 @@ struct ContactFormView: View {
                 }
                 TextField("Resumo", text: $summary, prompt: Text("Ex.: confirmou o próximo encontro"), axis: .vertical)
                     .lineLimit(2...5)
+                    .accessibilityIdentifier("contact.summary")
             } footer: {
                 Text("Os encontros entram sozinhos no histórico de contatos.")
                     .foregroundStyle(.secondary)

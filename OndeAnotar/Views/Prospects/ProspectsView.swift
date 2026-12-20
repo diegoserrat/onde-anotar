@@ -192,6 +192,7 @@ private struct ProspectAlert: View {
         .background(Color.emphasis.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.emphasis.opacity(0.35)))
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("prospectAlert")
     }
 
     private func row(_ client: Client) -> some View {
@@ -214,6 +215,7 @@ private struct ProspectAlert: View {
             }
             Button("Registrar contato") { present(.contact(client)) }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("prospectAlert.logContact")
         }
         .controlSize(.small)
         .padding(.vertical, 6)
@@ -239,6 +241,8 @@ private struct ProspectAlert: View {
         .font(.callout)
         .foregroundStyle(.secondary)
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("prospectsAllSet")
     }
 }
 

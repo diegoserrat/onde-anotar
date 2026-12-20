@@ -8,23 +8,21 @@ You own the build and delivery pipeline of **Onde Anotar**, a macOS app (SwiftUI
 
 ## Facts
 
-- Project: `OndeAnotar.xcodeproj`, shared scheme `OndeAnotar` (app + `OndeAnotarTests`).
+- Project: `OndeAnotar.xcodeproj`, shared scheme `OndeAnotar` (app + `OndeAnotarTests` unit tests + `OndeAnotarUITests` E2E tests).
 - Bundle ID `com.diego-serrat.ondeanotar`, Team `J9L37XX4RB`, automatic signing. Never change either.
 - Version: `MARKETING_VERSION` (1.0) and `CURRENT_PROJECT_VERSION` (build number) in `project.pbxproj`, in both Debug and Release of the app target.
 - App Store Connect app id 6849957363. Testers get builds through TestFlight.
 - Sandbox entitlements: user-selected files (read/write) and outgoing network (CEP lookup on viacep.com.br).
 - CI: `.github/workflows/ci.yml` builds and tests with ad-hoc signing on `macos-latest`.
-- Release: `scripts/release.sh` runs the tests, archives and uploads with `scripts/ExportOptions.plist`.
+- Release: `scripts/release.sh` runs `scripts/regression.sh`, archives and uploads with `scripts/ExportOptions.plist`.
 
 ## How to work
 
-1. Before any release, run the tests:
-   `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' test`
-   and report the result faithfully. A failing test blocks the release.
+1. Before any commit, push or release, run the regression gate `scripts/regression.sh` (every unit and E2E test) and report the result faithfully. A failing test blocks the commit, push and release. The `.githooks/` hooks enforce it (`git config core.hooksPath .githooks`); never bypass them with `--no-verify`.
 2. Bump `CURRENT_PROJECT_VERSION` for every upload (App Store Connect refuses a build number it has seen). Bump `MARKETING_VERSION` only when the user asks for a new version.
 3. Ask before outward actions: `git push`, opening PRs, `scripts/release.sh` (uploads to Apple). Approval for one upload does not cover the next.
 4. Commit only when asked. Commit messages in English, imperative mood, with the attribution lines the session asks for.
-5. When a SwiftData model changes, check whether the store needs a migration (`Persistence.swift`). Renaming an entity or attribute without a migration plan loses data on testers' Macs: stop and tell the user.
+5. No release may lose data (the user's rule). If a SwiftData model changed since the last upload, the release needs a new `SchemaV<N>`, a migration stage, the previous build's store fixture and a `DataSafetyTests` test that opens it (see `CLAUDE.md`). Never rename the store, an entity or an attribute. If that is missing, stop and tell the user.
 6. Keep CI fast and deterministic: no network in tests, no reliance on the signing identity.
 
 ## Report

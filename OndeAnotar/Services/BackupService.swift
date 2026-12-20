@@ -64,10 +64,21 @@ enum BackupService {
         var id: UUID, date: Date, title: String, occasion: String, value: Double?
     }
 
+    /// What to do when a restored client's number already belongs to someone in the app.
+    enum NumberConflictPolicy {
+        /// Leave the restored client out (a backup that was already restored once).
+        case skip
+        /// Same number and same name is the same client: keep the one in the app. A different
+        /// name is someone else: import it anyway, so nothing is lost, and report the number.
+        case keepUnlessSameName
+    }
+
     struct RestoreResult {
         var imported = 0
         var alreadyPresent = 0
         var numberConflicts: [Int] = []
+        /// Imported although another client already had the number (`keepUnlessSameName`).
+        var sharedNumbers: [Int] = []
         var highestNumber = 0
 
         var message: String {
@@ -76,6 +87,10 @@ enum BackupService {
             if !numberConflicts.isEmpty {
                 m += " Não restaurados porque o número já é de outro cliente: "
                 m += numberConflicts.map { "nº \($0)" }.joined(separator: ", ") + "."
+            }
+            if !sharedNumbers.isEmpty {
+                m += " Confira os números repetidos: "
+                m += sharedNumbers.map { "nº \($0)" }.joined(separator: ", ") + "."
             }
             return m
         }
@@ -122,18 +137,34 @@ enum BackupService {
     static func restore(_ data: Data, into context: ModelContext) throws -> RestoreResult {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let archive = try decoder.decode(Archive.self, from: data)
+        return try restore(decoder.decode(Archive.self, from: data), into: context)
+    }
+
+    static func restore(
+        _ archive: Archive,
+        into context: ModelContext,
+        onNumberConflict policy: NumberConflictPolicy = .skip
+    ) throws -> RestoreResult {
         let existing = try context.fetch(FetchDescriptor<Client>())
         var ids = Set(existing.map(\.id))
-        var numbers = Set(existing.map(\.number))
+        var namesByNumber: [Int: Set<String>] = [:]
+        for client in existing where client.stage == .client {
+            namesByNumber[client.number, default: []].insert(client.name.comparableName)
+        }
         var result = RestoreResult(highestNumber: archive.highestIssuedNumber)
 
         for record in archive.clients {
             if ids.contains(record.id) { result.alreadyPresent += 1; continue }
             let stage = record.stage.flatMap(ClientStage.init(rawValue:)) ?? .client
-            if stage == .client, numbers.contains(record.number) {
-                result.numberConflicts.append(record.number)
-                continue
+            if stage == .client, let names = namesByNumber[record.number] {
+                switch policy {
+                case .skip:
+                    result.numberConflicts.append(record.number)
+                    continue
+                case .keepUnlessSameName:
+                    if names.contains(record.name.comparableName) { result.alreadyPresent += 1; continue }
+                    result.sharedNumbers.append(record.number)
+                }
             }
 
             let client = Client(number: record.number, name: record.name, stage: stage)
@@ -205,11 +236,19 @@ enum BackupService {
                 gift.client = client
             }
             ids.insert(record.id)
-            if stage == .client { numbers.insert(record.number) }
+            if stage == .client { namesByNumber[record.number, default: []].insert(record.name.comparableName) }
             result.imported += 1
         }
         try context.save()
         return result
+    }
+}
+
+private extension String {
+    /// Name compared without case, accents or extra spaces ("  Ana  Souza" == "ana souza").
+    var comparableName: String {
+        folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 

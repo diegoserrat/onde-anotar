@@ -39,20 +39,32 @@ OndeAnotar/
 │  ├─ Clients/ Prospects/ Meetings/ Contacts/ Gifts/
 │  └─ BirthdaysView, SettingsView, ContentView
 └─ Resources/                     cores da marca (claro e escuro), ícone, fonte Bowlby One SC, PrivacyInfo
-OndeAnotarTests/                  testes (Swift Testing)
+OndeAnotarTests/                  testes de unidade (Swift Testing)
+OndeAnotarUITests/                testes de ponta a ponta (XCUITest): clientes, paquerinhas, aparência
+.githooks/                        pre-commit e pre-push que rodam a regressão
 brand/                            ícone em SVG (opção B, espiral e lápis) e PNG 1024
-scripts/                          render-icon.swift, release.sh, ExportOptions.plist
-.claude/agents/                   agentes: ci-cd, test-engineer, ui-ux-reviewer, swift-best-practices
+scripts/                          regression.sh, release.sh, render-icon.swift, ExportOptions.plist
+.claude/agents/                   agentes: ci-cd, test-engineer, e2e-regression-tester, ui-ux-reviewer, swift-best-practices
 .github/workflows/ci.yml          build e testes a cada push
 ```
 
-**Testes:** `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' test`
+**Testes de regressão:** `scripts/regression.sh` roda todos os testes de unidade e de ponta a ponta. Durante a execução o app abre sozinho algumas vezes; não use o mouse nem o teclado. Nenhum commit, push ou envio ao TestFlight acontece enquanto algum teste falhar:
+
+- os hooks em `.githooks/` rodam a regressão antes de cada commit e de cada push. Depois de clonar o repositório, ative-os com `git config core.hooksPath .githooks`;
+- `scripts/release.sh` também roda a regressão antes de enviar;
+- toda funcionalidade nova ou correção ganha um teste que a protege.
+
+Os testes de ponta a ponta abrem o app com `-demo -uitest`: dados de exemplo em memória e preferências isoladas, então os dados e as preferências reais nunca são tocados.
 
 **Ícone:** edite `brand/icon.svg` e rode `swift scripts/render-icon.swift`.
 
 **Design:** todas as telas e o ícone estão no canvas "Onde Anotar — identidade visual" (https://claude.ai/artifact/SSeEL1PkbFyXaBELA9VHuq).
 
-**Banco de dados:** a partir do build 2 o banco se chama `OndeAnotarStore`. O build 1 usava outro formato; os dados de teste dele não aparecem no build 2.
+**Banco de dados:** os dados ficam no banco `OndeAnotarStore`, dentro do contêiner do app. Nenhuma versão nova pode perder dados:
+
+- a build 1 usava outro banco ("OndeAnotar"). A partir da build 3, o app traz esses dados de volta uma única vez e avisa a Marina. O banco antigo é só lido, nunca alterado;
+- antes de uma build nova abrir os dados, o app guarda uma cópia em *Cópias automáticas* (Ajustes → Backup → Mostrar no Finder), mantendo as 10 mais recentes;
+- mudar um modelo exige uma versão nova do banco com migração (`OndeAnotar/Models/Schema/SchemaVersions.swift`). Os testes `DataSafetyTests` abrem bancos reais gravados pelas builds 1 e 2 (`OndeAnotarTests/Fixtures`, gerados por `scripts/make-store-fixtures.sh`) e falham se algum dado se perder.
 
 Os modelos já seguem as regras do iCloud (CloudKit): tudo tem valor padrão, não há atributos únicos e os relacionamentos são opcionais. Para sincronizar entre Macs no futuro, basta ligar a capacidade iCloud.
 
@@ -60,7 +72,7 @@ O projeto usa pastas sincronizadas do Xcode: um arquivo novo dentro de `OndeAnot
 
 ## Testar com dados de exemplo
 
-Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória** com 5 clientes inventados e não grava nada. No Xcode, vá em *Product → Scheme → Edit Scheme → Run → Arguments* e adicione `-demo`. Com `-open 30`, o app já abre no cliente nº 30. Esses argumentos não existem na versão enviada à App Store.
+Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória** com clientes e paquerinhas inventados e não grava nada. No Xcode, vá em *Product → Scheme → Edit Scheme → Run → Arguments* e adicione `-demo`. Com `-open 30`, o app já abre no cliente nº 30. Esses argumentos não existem na versão enviada à App Store.
 
 ## Enviar para a App Store
 
@@ -72,7 +84,7 @@ Na versão Debug, abrir o app com o argumento `-demo` usa um banco **em memória
    - Idioma principal: **Português (Brasil)**
    - Bundle ID: o mesmo do passo 2
    - SKU: qualquer código, por exemplo `onde-anotar-mac`
-4. **Enviar o build:** `scripts/release.sh` (roda os testes, arquiva e envia). Ou no Xcode: *Any Mac* → *Product → Archive* → *Distribute App → App Store Connect → Upload*.
+4. **Enviar o build:** `scripts/release.sh` (roda a regressão, arquiva e envia). Ou no Xcode: *Any Mac* → *Product → Archive* → *Distribute App → App Store Connect → Upload*.
 5. **Testar antes:** o build aparece no **TestFlight**. Adicione a Marina como testadora para ela instalar no Mac dela antes de publicar.
 6. **Ficha da loja:**
    - Categoria: Negócios (já está no app).

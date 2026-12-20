@@ -8,7 +8,8 @@ set -euo pipefail
 ARCHIVE="build/OndeAnotar.xcarchive"
 rm -rf "$ARCHIVE" build/export
 
-xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' test
+# Regression gate: every unit and E2E test must pass before anything is uploaded.
+scripts/regression.sh
 xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$ARCHIVE" -allowProvisioningUpdates archive
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath build/export \

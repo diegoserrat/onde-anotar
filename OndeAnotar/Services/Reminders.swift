@@ -16,7 +16,7 @@ struct ReminderSettings: Equatable, Sendable {
     var clientIntervalDays = defaultClientIntervalDays
     var prospectIntervalDays = defaultProspectIntervalDays
 
-    static func load(from defaults: UserDefaults = .standard) -> ReminderSettings {
+    static func load(from defaults: UserDefaults = AppDefaults.store) -> ReminderSettings {
         func int(_ key: String, _ fallback: Int) -> Int {
             let value = defaults.integer(forKey: key)
             return value > 0 ? value : fallback

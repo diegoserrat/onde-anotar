@@ -25,7 +25,9 @@ jobs:
 
       # Ad-hoc signing: the runner has no Apple account. Uploads to TestFlight
       # are done locally with scripts/release.sh.
-      - name: Build and run tests
+      # The scheme runs the unit tests (OndeAnotarTests) and the E2E regression
+      # tests (OndeAnotarUITests).
+      - name: Build and run unit and E2E tests
         run: |
           xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar \
             -destination 'platform=macOS' \

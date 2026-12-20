@@ -81,6 +81,15 @@ struct ContentView: View {
                 path = [created.id]
             }
         }
+        .alert(
+            appState.notice?.title ?? "",
+            isPresented: Binding(get: { appState.notice != nil }, set: { if !$0 { appState.notice = nil } }),
+            presenting: appState.notice
+        ) { _ in
+            Button("OK") { appState.notice = nil }
+        } message: { notice in
+            Text(notice.message)
+        }
     }
 
     private func open(_ client: Client) {
@@ -124,10 +133,12 @@ struct Sidebar: View {
                 Label("Clientes", systemImage: "person.2")
                     .badge(active.count)
                     .tag(SidebarSection.clients)
+                    .accessibilityIdentifier("sidebar.clients")
                 Label("Paquerinhas", systemImage: "sparkles")
                     .badge(dueProspectCount > 0 ? Text("\(dueProspectCount)").foregroundStyle(Color.emphasis) : Text("\(prospectCount)"))
                     .help(dueProspectCount > 0 ? "\(dueProspectCount) na hora de falar" : "")
                     .tag(SidebarSection.prospects)
+                    .accessibilityIdentifier("sidebar.prospects")
                 Label("Aniversários", systemImage: "birthday.cake")
                     .tag(SidebarSection.birthdays)
                 Label("Presentes", systemImage: "gift")
@@ -212,6 +223,7 @@ struct Sidebar: View {
         } label: {
             groupLabel("Atenção", value: filters.attention == nil ? nil : "1 ativo")
         }
+        .accessibilityIdentifier("filters.attention")
     }
 
     private func groupLabel(_ title: String, value: String?) -> some View {

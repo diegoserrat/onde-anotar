@@ -29,7 +29,7 @@ enum ClientNumbering {
         _ client: Client,
         number chosen: Int? = nil,
         in context: ModelContext,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = AppDefaults.store
     ) -> Int {
         let number = chosen ?? next(in: context, highestIssued: defaults.integer(forKey: storageKey))
         client.number = number
@@ -39,7 +39,7 @@ enum ClientNumbering {
         return number
     }
 
-    static func register(_ number: Int, defaults: UserDefaults = .standard) {
+    static func register(_ number: Int, defaults: UserDefaults = AppDefaults.store) {
         if number > defaults.integer(forKey: storageKey) { defaults.set(number, forKey: storageKey) }
     }
 }
