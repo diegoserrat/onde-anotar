@@ -6,9 +6,12 @@ struct ClientFormView: View {
     let client: Client?
     /// Stage of a new record. Ignored when editing.
     let stage: ClientStage
+    /// Responsible client chosen beforehand (a new prospect created from a client's file).
+    let presetResponsible: Client?
     var onCreate: ((Client) -> Void)?
 
     @Environment(\.modelContext) private var context
+    @Query(sort: \Client.number) private var allClients: [Client]
     @AppStorage(ClientNumbering.storageKey) private var highestIssued = 0
     @AppStorage(ReminderSettings.Keys.clientIntervalDays)
     private var clientIntervalDays = ReminderSettings.defaultClientIntervalDays
@@ -20,13 +23,24 @@ struct ClientFormView: View {
     @State private var lookup = PostalCodeLookupState.idle
     /// CEP digits already looked up (or loaded), so the address is not overwritten again.
     @State private var lookedUpPostalCode = ""
+    @State private var origins: [String] = []
 
     private let postalCodes = PostalCodeService()
 
-    init(client: Client?, stage: ClientStage = .client, onCreate: ((Client) -> Void)? = nil) {
+    init(client: Client?, stage: ClientStage = .client, responsible: Client? = nil, onCreate: ((Client) -> Void)? = nil) {
         self.client = client
         self.stage = client?.stage ?? stage
+        self.presetResponsible = responsible
         self.onCreate = onCreate
+    }
+
+    /// Clients who can be responsible for a prospect: registered, not archived (the
+    /// current choice stays listed even if archived).
+    private var responsibleCandidates: [Client] {
+        allClients.filter { candidate in
+            !candidate.isProspect && candidate.id != client?.id
+                && (!candidate.isArchived || candidate.id == draft.responsibleClient?.id)
+        }
     }
 
     private var isProspect: Bool { draft.stage == .prospect }
@@ -40,7 +54,7 @@ struct ClientFormView: View {
     private var numberInUse: Bool { ClientNumbering.isInUse(draft.number, excluding: client?.id, in: context) }
     private var canSave: Bool {
         let numberIsValid = isProspect || (draft.number > 0 && !numberInUse)
-        return !draft.name.trimmed.isEmpty && numberIsValid
+        return !draft.name.trimmed.isEmpty && numberIsValid && draft.responsibleClientIsValid
             && draft.maskedFieldsAreValid && draft.spreadsheetLinkIsValid
     }
 
@@ -53,7 +67,9 @@ struct ClientFormView: View {
             primary: SheetAction(
                 title: client == nil ? "Cadastrar" : "Salvar",
                 isEnabled: canSave,
-                help: canSave ? nil : "Preencha o nome e corrija os campos destacados",
+                help: canSave ? nil : isProspect
+                    ? "Preencha o nome, escolha o cliente responsável e corrija os campos destacados"
+                    : "Preencha o nome e corrija os campos destacados",
                 perform: save
             ),
             width: 600
@@ -94,13 +110,34 @@ struct ClientFormView: View {
                 ForEach(ClientKind.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
+            if isProspect { responsiblePicker }
+            LabeledContent("De onde veio") {
+                SuggestionField(text: $draft.origin, suggestions: origins,
+                                placeholder: "Ex.: Indicação, Instagram", identifier: "client.origin")
+            }
         } header: {
             Text("Identificação")
         } footer: {
-            if isProspect {
-                Text("Paquerinha ainda não é cliente, por isso não recebe número. Ele vem quando ela fechar.")
-                    .foregroundStyle(.secondary)
-            }
+            Text(isProspect
+                 ? "Paquerinha ainda não é cliente, por isso não recebe número. Ele vem quando ela fechar. Toda paquerinha fica com um cliente responsável."
+                 : "Em \u{201C}De onde veio\u{201D}, escolha da lista para não escrever a mesma origem de jeitos diferentes.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var responsiblePicker: some View {
+        Picker("Cliente responsável", selection: $draft.responsibleClient) {
+            Text("Escolha um cliente…").tag(Client?.none)
+            ForEach(responsibleCandidates) { Text($0.reference).tag(Client?.some($0)) }
+        }
+        .accessibilityIdentifier("client.responsible")
+        if draft.responsibleClient == nil {
+            Text(responsibleCandidates.isEmpty
+                 ? "Cadastre um cliente antes: toda paquerinha fica com um cliente responsável."
+                 : "Escolha o cliente responsável por esta paquerinha.")
+                .font(.callout)
+                .foregroundStyle(Color.emphasis)
         }
     }
 
@@ -146,7 +183,7 @@ struct ClientFormView: View {
                 Section("Pessoa \((draft.people.firstIndex { $0.id == person.id } ?? 0) + 1)") {
                     TextField("Nome", text: $person.name)
                     genderPicker($person.gender)
-                    MaskedTextField("Aniversário", text: $person.birthday, mask: .date)
+                    MaskedTextField("Aniversário", text: $person.birthday, mask: .birthday)
                     MaskedTextField("Telefone (opcional)", text: $person.phone, mask: .phone)
                     MaskedTextField("E-mail (opcional)", text: $person.email, mask: .email)
                 }
@@ -154,7 +191,7 @@ struct ClientFormView: View {
         } else {
             Section("Pessoa") {
                 genderPicker($draft.gender)
-                MaskedTextField("Aniversário", text: $draft.birthday, mask: .date)
+                MaskedTextField("Aniversário", text: $draft.birthday, mask: .birthday)
             }
         }
     }
@@ -234,12 +271,14 @@ struct ClientFormView: View {
     private func load() {
         guard !isLoaded else { return }
         isLoaded = true
+        origins = ClientOrigins.all(in: context)
         if let client {
             draft = ClientDraft(client: client)
             lookedUpPostalCode = client.postalCode.filter(\.isNumber)
         } else {
             draft.stage = stage
             draft.number = stage == .prospect ? 0 : suggestedNumber
+            draft.responsibleClient = presetResponsible
         }
     }
 
@@ -271,7 +310,7 @@ struct ClientFormView: View {
             target = Client()
             context.insert(target)
         }
-        draft.apply(to: target, in: context)
+        draft.apply(to: target, in: context, origins: origins)
         if !isProspect { ClientNumbering.register(draft.number) }
         try? context.save()
         if client == nil { onCreate?(target) }

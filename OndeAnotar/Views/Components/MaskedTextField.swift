@@ -42,7 +42,7 @@ struct MaskedTextField: View {
     @Previewable @State var date = "1910198"
     Form {
         MaskedTextField("Telefone", text: $phone, mask: .phone)
-        MaskedTextField("Aniversário", text: $date, mask: .date)
+        MaskedTextField("Aniversário", text: $date, mask: .birthday)
     }
     .formStyle(.grouped)
 }

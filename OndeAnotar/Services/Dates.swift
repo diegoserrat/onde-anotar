@@ -63,6 +63,33 @@ enum Dates {
         return String(format: "%02d/%02d/%04d", c.day ?? 0, c.month ?? 0, c.year ?? 0)
     }
 
+    /// Year given to a birthday typed as day and month. 2000 is a leap year, so 29/02 fits.
+    static let birthdayYear = 2000
+
+    /// "19/10": how a birthday is typed. The year, if any, is not shown.
+    static func typedBirthday(_ date: Date?, calendar: Calendar = .current) -> String {
+        guard let date else { return "" }
+        let c = calendar.dateComponents([.day, .month], from: date)
+        return String(format: "%02d/%02d", c.day ?? 0, c.month ?? 0)
+    }
+
+    /// Reads a birthday typed as "dd/mm". When it is the same day and month as `existing`,
+    /// `existing` is returned as it is, so a year saved before (build 1–3 asked for it) is
+    /// not lost by editing something else. Returns `nil` for an impossible date.
+    static func parseBirthday(_ text: String, keeping existing: Date? = nil, calendar: Calendar = .current) -> Date? {
+        let parts = text.split(separator: "/").map(String.init)
+        guard parts.count == 2, let day = Int(parts[0]), let month = Int(parts[1]),
+              let date = calendar.date(from: DateComponents(year: birthdayYear, month: month, day: day, hour: 12))
+        else { return nil }
+        let check = calendar.dateComponents([.day, .month], from: date)
+        guard check.day == day, check.month == month else { return nil }
+        if let existing {
+            let old = calendar.dateComponents([.day, .month], from: existing)
+            if old.day == day, old.month == month { return existing }
+        }
+        return date
+    }
+
     /// Reads "dd/mm/aaaa". Returns `nil` for incomplete or impossible dates (31/02, month 13…).
     static func parseTyped(_ text: String, calendar: Calendar = .current) -> Date? {
         let parts = text.split(separator: "/").map(String.init)

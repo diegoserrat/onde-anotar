@@ -43,8 +43,22 @@ extension XCUIApplication {
     }
 
     /// Any element whose label contains `text`.
+    /// Header of the open client or prospect file: number, name and kind in one label.
+    /// Waits until the header exists and its label contains every text in `texts`.
+    func clientHeader(contains texts: String..., file: StaticString = #filePath, line: UInt = #line) {
+        let header = element("client.header")
+        XCTAssertTrue(header.waitForExistence(timeout: E2E.timeout), "A ficha não abriu", file: file, line: line)
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: texts.map {
+            NSPredicate(format: "label CONTAINS %@", $0)
+        })
+        let found = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: header)], timeout: E2E.timeout)
+        XCTAssertEqual(found, .completed, "Cabeçalho \"\(header.label)\" sem \(texts)", file: file, line: line)
+    }
+
+    /// A text on screen (SwiftUI `Text`). Searching only static texts keeps the query fast:
+    /// matching every element of a busy screen times out on slower Macs such as the CI runners.
     func anyElement(containing text: String) -> XCUIElement {
-        descendants(matching: .any)
+        staticTexts
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text))
             .firstMatch
     }
@@ -67,15 +81,49 @@ extension XCUIApplication {
     }
 
     /// Types into the field with this identifier, after focusing it.
+    /// Picks `title` in the pop-up menu (SwiftUI `Picker`) with `identifier`.
+    func choose(_ title: String, in identifier: String) {
+        let popUp = element(identifier)
+        XCTAssertTrue(popUp.waitForExistence(timeout: E2E.timeout), "Menu \(identifier) não apareceu")
+        popUp.click()
+        let item = menuItems[title].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: E2E.timeout), "Opção \(title) não apareceu")
+        item.click()
+    }
+
+    /// Types `text` into a plain (unmasked) field and checks it arrived whole: UI tests type
+    /// faster than a person and a keystroke is sometimes lost. Retypes up to twice.
+    func fill(_ text: String, into identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = element(identifier)
+        XCTAssertTrue(field.waitForExistence(timeout: E2E.timeout), "Campo \(identifier) não apareceu", file: file, line: line)
+        for _ in 0..<3 {
+            field.click()
+            field.typeKey("a", modifierFlags: .command)
+            field.typeTextKeepingC(text)
+            if field.waitForValue(text, timeout: 2) { return }
+        }
+        XCTFail("O campo \(identifier) ficou com \"\(field.value ?? "")\" em vez de \"\(text)\"", file: file, line: line)
+    }
+
     func type(_ text: String, into identifier: String) {
         let field = element(identifier)
         XCTAssertTrue(field.waitForExistence(timeout: E2E.timeout), "Campo \(identifier) não apareceu")
         field.click()
-        field.typeText(text)
+        field.typeTextKeepingC(text)
     }
 }
 
 extension XCUIElement {
+    /// `typeText` drops every lowercase "c" on this Mac (even in the system search field);
+    /// a single `typeKey("c")` gets through. Types the text in pieces around each "c".
+    func typeTextKeepingC(_ text: String) {
+        let pieces = text.split(separator: "c", omittingEmptySubsequences: false)
+        for (index, piece) in pieces.enumerated() {
+            if index > 0 { typeKey("c", modifierFlags: []) }
+            if !piece.isEmpty { typeText(String(piece)) }
+        }
+    }
+
     /// Waits until the element disappears.
     @discardableResult
     func waitForDisappearance(timeout: TimeInterval = E2E.timeout) -> Bool {

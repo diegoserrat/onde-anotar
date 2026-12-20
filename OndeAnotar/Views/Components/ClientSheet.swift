@@ -11,10 +11,13 @@ enum ClientSheet: Identifiable {
     case contact(Client, Contact? = nil)
     case gift(Client, Gift? = nil, occasion: String = "")
     case convert(Client)
+    /// A new prospect with `responsible` already chosen.
+    case newProspect(responsible: Client)
 
     var id: String {
         switch self {
         case .convert(let client): "convert-\(client.id)"
+        case .newProspect(let responsible): "new-prospect-\(responsible.id)"
         case .edit(let client): "edit-\(client.id)"
         case .meeting(let client, let meeting): "meeting-\(client.id)-\(meeting?.id.uuidString ?? "new")"
         case .contact(let client, let contact): "contact-\(client.id)-\(contact?.id.uuidString ?? "new")"
@@ -35,6 +38,8 @@ enum ClientSheet: Identifiable {
             GiftFormView(client: client, gift: gift, initialOccasion: occasion)
         case .convert(let client):
             ConvertProspectView(client: client)
+        case .newProspect(let responsible):
+            ClientFormView(client: nil, stage: .prospect, responsible: responsible)
         }
     }
 }

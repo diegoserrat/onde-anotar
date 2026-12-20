@@ -22,7 +22,7 @@ Each new feature or bug fix gets at least one test that would have failed withou
 
 ## Data across versions
 
-`DataSafetyTests` (unit) opens real store files written by builds 1 and 2 (`OndeAnotarTests/Fixtures`, made by `scripts/make-store-fixtures.sh`) and checks every field. A model change makes `currentModelsMatchBuild2Store` fail until a new schema version, migration stage, fixture and test exist. Never "fix" that test by regenerating an old fixture from current code.
+`DataSafetyTests` (unit) opens real store files written by builds 1 and 2 (`OndeAnotarTests/Fixtures`, made by `scripts/make-store-fixtures.sh`) and checks every field. A model change makes `currentSchemaIsFrozen` fail until a new schema version, migration stage, fixture and test exist. Never "fix" that test by regenerating an old fixture from current code.
 
 ## How the E2E tests work
 
@@ -33,9 +33,11 @@ Each new feature or bug fix gets at least one test that would have failed withou
   - `-uitest-reset` (default; `E2E.launch(reset: false)` keeps it to test persistence across relaunches);
   - `-ApplePersistenceIgnoreState YES`: no restored windows.
 - Every new `@AppStorage`/`UserDefaults` read must go through `AppDefaults.store` (and views get `.defaultAppStorage(AppDefaults.store)`), otherwise tests leak into the real defaults.
-- **Sample data is a contract.** Tests rely on `SampleData` (e.g. Juliana Rocha and Rafael Souza are due for contact, Beatriz Nogueira is a due prospect, Marcos Vieira is a prospect that is not due, the next client number is 32). If you change `SampleData`, run the whole suite and update the tests in the same change.
+- **Sample data is a contract.** Tests rely on `SampleData` (e.g. Juliana Rocha and Rafael Souza are due for contact, Beatriz Nogueira is a due prospect under Nº 29 Carla Mendes, Thiago e Lara Pires are under Nº 30 Ana e Pedro Lima, Marcos Vieira has no responsible client (like prospects from before build 4), origins are Instagram/Indicação/Site, the next client number is 32). If you change `SampleData`, run the whole suite and update the tests in the same change.
 - Find elements by **accessibility identifier** (`E2E.element(app, "client.name")`), never by position. Add `.accessibilityIdentifier` to any new control a test needs (forms use `field.<title>`, sheets use `sheet.primary`/`sheet.cancel`).
 - On macOS a SwiftUI `Table` is exposed as an **Outline**, not a table; the sidebar is the outline labelled "Barra Lateral". Use `E2E.tableItem(app, containing:)` for rows and `E2E.expandSidebarGroup(app, "Atenção")` for the collapsed filter groups.
+- Type with `app.fill(_:into:)` (plain fields: checks the value and retypes) or `app.type(_:into:)` (masked fields). Never call `typeText` directly: on this Mac it drops every lowercase "c"; the helpers send it with `typeKey`.
+- Search for texts with `anyElement(containing:)` (static texts only). Matching every element of a busy screen times out on the GitHub runners. Headers and rows that SwiftUI merges into one element get an identifier (`client.header`, `client.prospectRow`).
 - Wait instead of sleeping: `waitForExistence`, `E2E.waitForDisappearance`, `E2E.waitForValue`.
 - Clicking the selected sidebar section does not pop the navigation stack; go to another section first.
 - If a query finds nothing, dump the tree in a throwaway test with `print(app.debugDescription)`, then delete that test.

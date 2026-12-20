@@ -29,10 +29,10 @@ struct ClientDetailView: View {
                     HStack(alignment: .top, spacing: 18) {
                         VStack(spacing: 18) { spreadsheet; meetings }
                             .frame(minWidth: 440)
-                        VStack(spacing: 18) { contacts; gifts }
+                        VStack(spacing: 18) { prospects; contacts; gifts }
                             .frame(width: 340)
                     }
-                    VStack(spacing: 18) { spreadsheet; meetings; contacts; gifts }
+                    VStack(spacing: 18) { spreadsheet; meetings; prospects; contacts; gifts }
                 }
             }
             .padding(24)
@@ -62,11 +62,17 @@ struct ClientDetailView: View {
         }
         .clientSheet($sheet)
         .confirmationDialog("Excluir \(client.name)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Excluir", role: .destructive, action: delete)
+            if client.currentProspects.isEmpty {
+                Button("Excluir", role: .destructive, action: delete)
+            }
         } message: {
-            Text(client.isProspect
+            if !client.currentProspects.isEmpty {
+                Text("\(client.name) é responsável por \(client.currentProspects.count) paquerinha(s). Toda paquerinha precisa de um cliente responsável: passe-as para outro cliente antes de excluir. Para só tirar da lista, use Arquivar.")
+            } else {
+                Text(client.isProspect
                  ? "Apaga a paquerinha com todos os encontros, contatos e presentes. Para só tirar da lista, use Arquivar."
                  : "Apaga o cliente com todos os encontros, contatos e presentes. O nº \(client.number) não será usado de novo. Para só tirar da lista, use Arquivar.")
+            }
         }
     }
 
@@ -89,7 +95,74 @@ struct ClientDetailView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("client.header")
+            if client.isProspect { responsibleLine }
             ContactReminderBar(client: client) { sheet = $0 }
+        }
+    }
+
+    /// Who is responsible for this prospect, or a warning when nobody is yet.
+    @ViewBuilder
+    private var responsibleLine: some View {
+        if let responsible = client.responsibleClient {
+            HStack(spacing: 6) {
+                Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(.secondary)
+                Text("Cliente responsável:").foregroundStyle(.secondary)
+                NavigationLink(value: responsible.id) {
+                    Text(responsible.reference)
+                }
+                .buttonStyle(.link)
+            }
+            .font(.callout)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("prospect.responsible")
+        } else {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.emphasis)
+                Text("Esta paquerinha ainda não tem cliente responsável.")
+                Spacer()
+                Button("Escolher cliente…") { sheet = .edit(client) }
+            }
+            .padding(10)
+            .background(Color.emphasis.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("prospect.missingResponsible")
+        }
+    }
+
+    /// Clients only: the prospects this client is responsible for.
+    @ViewBuilder
+    private var prospects: some View {
+        if !client.isProspect {
+            Card(title: "Paquerinhas · \(client.currentProspects.count)") {
+                Button("Nova paquerinha", systemImage: "plus") { sheet = .newProspect(responsible: client) }
+                    .accessibilityIdentifier("client.newProspect")
+            } content: {
+                let list = client.currentProspects
+                if list.isEmpty {
+                    Text("Nenhuma paquerinha sob \(client.kind == .couple ? "estes clientes" : "este cliente").")
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(list) { prospect in
+                            if prospect.id != list.first?.id { Divider() }
+                            NavigationLink(value: prospect.id) {
+                                HStack {
+                                    Image(systemName: "sparkles").foregroundStyle(Color.brand)
+                                    Text(prospect.name)
+                                    Spacer()
+                                    DisclosureIndicator()
+                                }
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(prospect.name)
+                            .accessibilityIdentifier("client.prospectRow")
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -221,6 +294,10 @@ private struct ClientDataSection: View {
                             field("Paquerinha desde", Dates.short(client.createdAt))
                         } else {
                             field("Cliente desde", Dates.short(client.convertedAt ?? client.createdAt))
+                        }
+                        field("De onde veio", client.origin)
+                        if !client.isProspect, let responsible = client.responsibleClient {
+                            field("Era paquerinha de", responsible.reference)
                         }
                     }
                 }

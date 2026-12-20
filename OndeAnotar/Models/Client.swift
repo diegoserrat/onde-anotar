@@ -32,6 +32,9 @@ final class Client {
     var stateCode: String = ""
 
     var notes: String = ""
+    /// Where the client came from ("Instagram", "Indicação"…). Picked from the values
+    /// already used, so the same origin is always written the same way.
+    var origin: String = ""
     var isArchived: Bool = false
 
     /// Days between contacts before the app reminds Marina. 0 uses the default from Settings.
@@ -55,6 +58,13 @@ final class Client {
     var contacts: [Contact]? = []
     @Relationship(deleteRule: .cascade, inverse: \Gift.client)
     var gifts: [Gift]? = []
+
+    /// Prospects only: the registered client who is responsible for this prospect.
+    /// Every new prospect has one; prospects from before build 4 are asked for one.
+    var responsibleClient: Client?
+    /// Clients only: the prospects this client is responsible for.
+    @Relationship(deleteRule: .nullify, inverse: \Client.responsibleClient)
+    var managedProspects: [Client]? = []
 
     init(number: Int = 0, name: String = "", kind: ClientKind = .individual, stage: ClientStage = .client) {
         self.id = UUID()

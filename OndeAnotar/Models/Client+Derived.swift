@@ -39,6 +39,19 @@ extension Client {
 
     var isProspect: Bool { stage == .prospect }
 
+    // MARK: Responsible client
+
+    /// A prospect from before build 4 that still has no responsible client.
+    var needsResponsibleClient: Bool { isProspect && responsibleClient == nil }
+
+    /// Sort key for the "Responsável" column.
+    var responsibleName: String { responsibleClient?.name ?? "" }
+
+    /// The prospects this client is responsible for, newest first (converted ones excluded).
+    var currentProspects: [Client] {
+        (managedProspects ?? []).filter(\.isProspect).sorted { $0.createdAt > $1.createdAt }
+    }
+
     /// Short mark shown before the name: the client number, or "P" for a prospect.
     var numberMark: String { isProspect ? "P" : String(number) }
 
@@ -189,8 +202,8 @@ extension Client {
     func matches(search: String) -> Bool {
         let term = search.trimmed.searchKey
         guard !term.isEmpty else { return true }
-        let fields = [name, email, city, stateCode, neighborhood, isProspect ? "paquerinha" : String(number)]
-            + sortedPeople.map(\.name)
+        let fields = [name, email, city, stateCode, neighborhood, origin, isProspect ? "paquerinha" : String(number)]
+            + sortedPeople.map(\.name) + [responsibleName]
         if fields.contains(where: { $0.searchKey.contains(term) }) { return true }
         let digits = term.filter(\.isNumber)
         return !digits.isEmpty && phone.filter(\.isNumber).contains(digits)
@@ -201,4 +214,6 @@ extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     /// Case- and accent-insensitive form used by search and CSV headers.
     var searchKey: String { folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Dates.locale) }
+    /// Trimmed, with single spaces, compared without case or accents ("  Ana  Souza" ≈ "ana souza").
+    var comparableKey: String { split(whereSeparator: \.isWhitespace).joined(separator: " ").searchKey }
 }

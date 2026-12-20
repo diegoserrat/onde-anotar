@@ -6,7 +6,7 @@ import SwiftData
 /// because they come from Marina's spreadsheets.
 enum CSVService {
     /// Accepted import columns (shown to the user; accents and case don't matter).
-    static let acceptedColumns = "número, nome, etapa (cliente ou paquerinha), tipo, telefone, e-mail, CEP, endereço, número da casa, complemento, bairro, cidade, UF, gênero, aniversário, planilha"
+    static let acceptedColumns = "número, nome, etapa (cliente ou paquerinha), tipo, telefone, e-mail, CEP, endereço, número da casa, complemento, bairro, cidade, UF, gênero, aniversário, planilha, de onde veio, cliente responsável (número ou nome)"
 
     // MARK: Reading
 
@@ -80,7 +80,21 @@ enum CSVService {
         "gender": ["genero", "sexo"],
         "birthday": ["aniversario", "nascimento", "datadenascimento", "datadeaniversario"],
         "spreadsheet": ["planilha", "linkdaplanilha", "googlesheets"],
+        "origin": ["deondeveio", "origem", "canal", "fonte", "comochegou"],
+        "responsible": ["responsavel", "clienteresponsavel"],
     ]
+
+    /// Finds the responsible client written in a CSV cell: "30", "Nº 30 · Ana e Pedro Lima"
+    /// or just the name. Only registered clients count.
+    static func responsible(_ text: String, among clients: [Client]) -> Client? {
+        let t = text.trimmed
+        guard !t.isEmpty else { return nil }
+        let candidates = clients.filter { !$0.isProspect }
+        if let match = t.firstMatch(of: /^(?:[Nn][ºo°.]?\s*)?(\d+)/), let number = Int(match.1) {
+            return candidates.first { $0.number == number }
+        }
+        return candidates.first { $0.name.comparableKey == t.comparableKey }
+    }
 
     /// Accepts 14/01/1990, 14/01 and 1990-01-14. Without a year, uses 2000 (the year is never shown).
     static func date(_ text: String) -> Date? {
@@ -128,6 +142,8 @@ enum CSVService {
         var prospects = 0
         var numberConflicts: [Int] = []
         var rowsWithoutName = 0
+        /// Prospects left without a responsible client (no or unknown "responsável" column).
+        var prospectsWithoutResponsible = 0
         var error: String?
 
         var message: String {
@@ -138,6 +154,9 @@ enum CSVService {
                 m += " Ignorados porque o número já existe: " + numberConflicts.map { "nº \($0)" }.joined(separator: ", ") + "."
             }
             if rowsWithoutName > 0 { m += " \(rowsWithoutName) linha(s) sem nome foram ignoradas." }
+            if prospectsWithoutResponsible > 0 {
+                m += " \(prospectsWithoutResponsible) paquerinha(s) ficaram sem cliente responsável: escolha na tela Paquerinhas."
+            }
             return m
         }
     }
@@ -167,6 +186,9 @@ enum CSVService {
         }
 
         var next = ClientNumbering.next(in: context, highestIssued: highestIssued)
+        var origins = ClientOrigins.all(in: context)
+        var pendingResponsible: [(Client, String)] = []
+        var importedProspects: [Client] = []
         for row in all.dropFirst() {
             func value(_ field: String) -> String {
                 guard let i = index[field], i < row.count else { return "" }
@@ -205,13 +227,25 @@ enum CSVService {
             client.gender = gender(value("gender"))
             client.birthday = date(value("birthday"))
             client.spreadsheetURL = SpreadsheetLink.normalized(value("spreadsheet"))
+            client.origin = ClientOrigins.canonical(value("origin"), among: origins)
+            if !client.origin.isEmpty, !origins.contains(client.origin) { origins.append(client.origin) }
+            if !value("responsible").isEmpty { pendingResponsible.append((client, value("responsible"))) }
             if rowStage == .client {
                 ClientNumbering.register(number, defaults: defaults)
             } else {
                 result.prospects += 1
+                importedProspects.append(client)
             }
             result.imported += 1
         }
+        // Linked last, so a row can name a client that comes further down in the file.
+        if !pendingResponsible.isEmpty {
+            let everyone = (try? context.fetch(FetchDescriptor<Client>())) ?? []
+            for (client, text) in pendingResponsible {
+                client.responsibleClient = responsible(text, among: everyone.filter { $0.id != client.id })
+            }
+        }
+        result.prospectsWithoutResponsible = importedProspects.filter(\.needsResponsibleClient).count
         try? context.save()
         return result
     }
@@ -227,7 +261,7 @@ enum CSVService {
     static func exportClients(_ clients: [Client]) -> Data {
         let header = ["Número", "Nome", "Etapa", "Tipo", "Telefone", "E-mail", "CEP", "Endereço", "Número da casa",
                       "Complemento", "Bairro", "Cidade", "UF", "Gênero", "Aniversário", "Último contato",
-                      "Encontros", "Próximo contato", "Planilha", "Arquivado", "ID"]
+                      "Encontros", "Próximo contato", "Planilha", "De onde veio", "Cliente responsável", "Arquivado", "ID"]
         let settings = ReminderSettings.load()
         var lines = [header.joined(separator: ";")]
         for c in clients.sorted(by: { ($0.isProspect ? 1 : 0, $0.number) < ($1.isProspect ? 1 : 0, $1.number) }) {
@@ -236,7 +270,8 @@ enum CSVService {
                 c.complement, c.neighborhood, c.city, c.stateCode, c.genderDescription, c.birthdayText,
                 c.lastContact.map { Dates.short($0.date) } ?? "", String(c.meetingCount),
                 c.remindersEnabled ? Dates.short(c.nextContactDue(settings)) : "",
-                c.spreadsheetReference, c.isArchived ? "sim" : "não", c.id.uuidString,
+                c.spreadsheetReference, c.origin, c.responsibleClient?.reference ?? "",
+                c.isArchived ? "sim" : "não", c.id.uuidString,
             ]
             lines.append(fields.map(escape).joined(separator: ";"))
         }

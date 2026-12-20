@@ -14,6 +14,7 @@ enum SampleData {
         var gender: Gender
         var birthday: Date?
         var hasSpreadsheet = true
+        var origin = ""
         var meetings: [(daysAgo: Int, notes: String)] = []
         var contacts: [(daysAgo: Int, channel: ContactChannel, summary: String)] = []
         var gifts: [(daysAgo: Int, title: String, occasion: String)] = []
@@ -30,10 +31,10 @@ enum SampleData {
 
         let seeds: [Seed] = [
             Seed(number: 31, name: "Fernanda Castro", kind: .individual, stateCode: "MG", city: "Belo Horizonte",
-                 gender: .female, birthday: inTwoWeeks, hasSpreadsheet: false,
+                 gender: .female, birthday: inTwoWeeks, hasSpreadsheet: false, origin: "Instagram",
                  contacts: [(3, .whatsapp, "Confirmou o primeiro encontro")]),
             Seed(number: 30, name: "Ana e Pedro Lima", kind: .couple, stateCode: "MG", city: "Belo Horizonte",
-                 gender: .unspecified, birthday: nil,
+                 gender: .unspecified, birthday: nil, origin: "Indicação",
                  meetings: [
                     (8, "Revisamos a divisão das contas da casa. Meta de reserva: 6 meses de custo."),
                     (22, "Mapeamos as dívidas: cartão e consignado. Plano para quitar o cartão até março."),
@@ -43,7 +44,7 @@ enum SampleData {
                  contacts: [(15, .whatsapp, "Mandaram os extratos de novembro")],
                  gifts: [(5, "Livro sobre finanças do casal", "Fim de ano")]),
             Seed(number: 29, name: "Carla Mendes", kind: .selfEmployed, stateCode: "SP", city: "São Paulo",
-                 gender: .female, birthday: day(27, 1, 1985),
+                 gender: .female, birthday: day(27, 1, 1985), origin: "Indicação",
                  meetings: [
                     (29, "Precificação do ateliê: custo da hora e ponto de equilíbrio."),
                     (43, "Separar conta PF e PJ; pró-labore fixo."),
@@ -52,19 +53,22 @@ enum SampleData {
                  contacts: [(20, .email, "Enviou a tabela de preços nova")],
                  gifts: [(57, "Caderno de anotações", "Boas-vindas")]),
             Seed(number: 27, name: "Juliana Rocha", kind: .individual, stateCode: "MG", city: "Contagem",
-                 gender: .female, birthday: day(5, 6, 1992),
+                 gender: .female, birthday: day(5, 6, 1992), origin: "Site",
                  meetings: [(93, "Encontro final: revisão do plano."), (107, "Aposentadoria."), (121, "Primeiro encontro.")],
                  contacts: [(79, .whatsapp, "Mensagem de acompanhamento")],
                  gifts: [(93, "Kit café", "Fim do plano")]),
             Seed(number: 26, name: "Rafael Souza", kind: .selfEmployed, stateCode: "RJ", city: "Rio de Janeiro",
-                 gender: .male, birthday: day(30, 11, 1987), hasSpreadsheet: false,
+                 gender: .male, birthday: day(30, 11, 1987), hasSpreadsheet: false, origin: "Instagram",
                  meetings: [(163, "Encontro final."), (177, "Faturamento sazonal."), (191, "Primeiro encontro.")],
                  contacts: [(128, .call, "Pediu indicação de contador")]),
         ]
 
+        var byNumber: [Int: Client] = [:]
         for seed in seeds {
             let client = Client(number: seed.number, name: seed.name, kind: seed.kind)
             context.insert(client)
+            byNumber[seed.number] = client
+            client.origin = seed.origin
             client.stateCode = seed.stateCode
             client.city = seed.city
             client.gender = seed.gender
@@ -113,13 +117,14 @@ enum SampleData {
                 }
             }
         }
-        insertProspects(into: context, daysAgo: daysAgo)
+        insertProspects(into: context, clients: byNumber, daysAgo: daysAgo)
         try? context.save()
     }
 
     /// Three prospects: one already due, one with a date agreed in a meeting, one brand new.
+    /// Marcos has no responsible client, like a prospect registered before build 4.
     @MainActor
-    private static func insertProspects(into context: ModelContext, daysAgo: (Int) -> Date) {
+    private static func insertProspects(into context: ModelContext, clients: [Int: Client], daysAgo: (Int) -> Date) {
         let calendar = Calendar.current
 
         let due = Client(name: "Beatriz Nogueira", kind: .individual, stage: .prospect)
@@ -130,6 +135,8 @@ enum SampleData {
         due.phone = InputMask.phone.apply("31955550140")
         due.createdAt = daysAgo(20)
         due.notes = "Indicação da Carla. Quer organizar as contas antes do casamento."
+        due.origin = "Indicação"
+        due.responsibleClient = clients[29]
         let message = Contact()
         context.insert(message)
         message.date = daysAgo(10)
@@ -143,6 +150,8 @@ enum SampleData {
         agreed.city = "Campinas"
         agreed.phone = InputMask.phone.apply("19955550141")
         agreed.createdAt = daysAgo(12)
+        agreed.origin = "Instagram"
+        agreed.responsibleClient = clients[30]
         let chat = Meeting()
         context.insert(chat)
         chat.number = 1

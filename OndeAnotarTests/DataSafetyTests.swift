@@ -21,14 +21,26 @@ struct DataSafetyTests {
 
     // MARK: Schema guard
 
-    @Test("The models still match what build 2 wrote")
-    func currentModelsMatchBuild2Store() throws {
+    @Test("The frozen SchemaV2 is exactly what builds 2 and 3 wrote")
+    func schemaV2MatchesBuild2Store() throws {
         let stored = try storedHashes(fixture: "Build2-OndeAnotarStore.store")
-        let models = try modelHashes(SchemaV2.models)
-        #expect(models == stored, """
-            A model changed and build 2's data would no longer open as it is. Before changing a model:
-            freeze it in SchemaV2, add SchemaV3 and a migration stage (see SchemaVersions.swift),
-            add the fixture of the current build and a test that opens it.
+        #expect(try modelHashes(SchemaV2.models) == stored)
+    }
+
+    @Test("The current models have not changed without a new schema version")
+    func currentSchemaIsFrozen() throws {
+        let current = try modelHashes(CurrentSchema.models).mapValues { $0.base64EncodedString() }
+        let url = try #require(Bundle(for: FixtureBundle.self).url(forResource: "CurrentSchema-hashes", withExtension: "json"))
+        let frozen = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let now = String(decoding: try encoder.encode(current), as: UTF8.self)
+        #expect(current == frozen, """
+            A model changed, and data saved by the current schema would no longer open as it is.
+            Before changing a model: freeze it in SchemaV<N>, add SchemaV<N+1> and a migration stage
+            (SchemaVersions.swift), add the fixture of the build being replaced and a test that opens it.
+            Then save this in OndeAnotarTests/Fixtures/CurrentSchema-hashes.json:
+            \(now)
             """)
     }
 
@@ -80,9 +92,34 @@ struct DataSafetyTests {
         #expect(client.gifts?.first?.title == "Livro")
         #expect(client.gifts?.first?.value == 80)
 
+        #expect(client.origin == "")
+        #expect(client.responsibleClient == nil)
+
         let prospect = try #require(clients.last)
         #expect(prospect.stage == .prospect)
         #expect(prospect.number == 0)
+        #expect(prospect.contactIntervalDays == 7)
+        // Builds 2 and 3 had no responsible client: the prospect is flagged for Marina to choose.
+        #expect(prospect.needsResponsibleClient)
+    }
+
+    @Test("A store migrated from build 2 saves the new fields and keeps them")
+    func migratedBuild2StoreSavesNewFields() throws {
+        let url = try copyFixture("Build2-OndeAnotarStore.store", as: "OndeAnotarStore.store")
+        do {
+            let container = try Persistence.openStore(at: url)
+            let clients = try container.mainContext.fetch(FetchDescriptor<Client>())
+            let client = try #require(clients.first { $0.number == 30 })
+            let prospect = try #require(clients.first { $0.isProspect })
+            prospect.responsibleClient = client
+            prospect.origin = "Instagram"
+            try container.mainContext.save()
+        }
+        let reopened = try Persistence.openStore(at: url)
+        let saved = try reopened.mainContext.fetch(FetchDescriptor<Client>())
+        let prospect = try #require(saved.first { $0.isProspect })
+        #expect(prospect.responsibleClient?.number == 30)
+        #expect(prospect.origin == "Instagram")
         #expect(prospect.contactIntervalDays == 7)
     }
 

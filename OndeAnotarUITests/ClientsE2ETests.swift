@@ -21,7 +21,7 @@ final class ClientsE2ETests: XCTestCase {
         let row = app.tableItem(containing: "Ana e Pedro Lima")
         XCTAssertTrue(row.waitForExistence(timeout: E2E.timeout))
         row.click()
-        XCTAssertTrue(app.anyElement(containing: "Nº 30").waitForExistence(timeout: E2E.timeout))
+        app.clientHeader(contains: "Nº 30", "Ana e Pedro Lima")
         XCTAssertTrue(app.anyElement(containing: "Próximo contato").exists)
     }
 
@@ -31,16 +31,19 @@ final class ClientsE2ETests: XCTestCase {
         XCTAssertTrue(app.tableItem(containing: "Ana e Pedro Lima").waitForExistence(timeout: E2E.timeout))
         app.typeKey("n", modifierFlags: .command)
 
-        app.type("Teste Regressão", into: "client.name")
+        app.fill("Teste Regressão", into: "client.name")
         XCTAssertEqual(app.element("client.number").value as? String, "32", "Número sugerido deveria ser o próximo da ordem")
         app.type("31999998888", into: "field.Telefone")
         XCTAssertTrue(app.element("field.Telefone").waitForValue("(31) 99999-8888"))
+        // Birthdays are day and month only: extra digits are ignored.
         app.type("19101989", into: "field.Aniversário")
-        XCTAssertTrue(app.element("field.Aniversário").waitForValue("19/10/1989"))
+        XCTAssertTrue(app.element("field.Aniversário").waitForValue("19/10"))
+        // "De onde veio" completes from the origins already used.
+        app.type("Ind", into: "client.origin")
+        XCTAssertTrue(app.element("client.origin").waitForValue("Indicação"), "De onde veio deveria completar com Indicação")
 
         app.element("sheet.primary").click()
-        XCTAssertTrue(app.anyElement(containing: "Nº 32").waitForExistence(timeout: E2E.timeout))
-        XCTAssertTrue(app.anyElement(containing: "Teste Regressão").exists)
+        app.clientHeader(contains: "Nº 32", "Teste Regressão")
     }
 
     @MainActor
@@ -48,7 +51,7 @@ final class ClientsE2ETests: XCTestCase {
         let app = E2E.launch()
         XCTAssertTrue(app.tableItem(containing: "Ana e Pedro Lima").waitForExistence(timeout: E2E.timeout))
         app.typeKey("n", modifierFlags: .command)
-        app.type("Cliente Sem Email", into: "client.name")
+        app.fill("Cliente Sem Email", into: "client.name")
         app.type("cliente@semdominio", into: "field.E-mail")
         app.element("client.name").click()
         XCTAssertTrue(app.anyElement(containing: "E-mail inválido").waitForExistence(timeout: E2E.timeout))

@@ -18,7 +18,9 @@ final class ProspectsE2ETests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", "Beatriz Nogueira")).firstMatch.exists)
         XCTAssertTrue(app.tableItem(containing: "Marcos Vieira").exists)
         XCTAssertTrue(app.tableItem(containing: "Thiago e Lara Pires").exists)
-        XCTAssertFalse(app.tableItem(containing: "Ana e Pedro Lima").exists, "Cliente apareceu em Paquerinhas")
+        // Clients are not listed as prospects; they only show up as someone's responsible client.
+        XCTAssertFalse(app.tableItem(containing: "Fernanda Castro").exists, "Cliente apareceu em Paquerinhas")
+        XCTAssertTrue(app.tableItem(containing: "Nº 30 · Ana e Pedro Lima").exists, "Falta o cliente responsável na lista")
     }
 
     @MainActor
@@ -44,10 +46,15 @@ final class ProspectsE2ETests: XCTestCase {
 
         XCTAssertTrue(app.element("client.name").waitForExistence(timeout: E2E.timeout))
         XCTAssertFalse(app.element("client.number").exists, "Paquerinha não deveria ter número")
-        app.type("Paquerinha Regressão", into: "client.name")
+        app.fill("Paquerinha Regressão", into: "client.name")
+        XCTAssertFalse(app.element("sheet.primary").isEnabled, "Paquerinha sem cliente responsável não pode ser cadastrada")
+        app.choose("Nº 30 · Ana e Pedro Lima", in: "client.responsible")
+        XCTAssertTrue(app.element("sheet.primary").isEnabled)
         app.element("sheet.primary").click()
 
-        XCTAssertTrue(app.anyElement(containing: "Paquerinha Regressão").waitForExistence(timeout: E2E.timeout))
+        app.clientHeader(contains: "Paquerinha", "Paquerinha Regressão")
+        XCTAssertTrue(app.element("prospect.responsible").waitForExistence(timeout: E2E.timeout))
+        XCTAssertTrue(app.element("prospect.responsible").label.contains("Ana e Pedro Lima"))
         // The new prospect opens inside Paquerinhas; go through Clientes to get back to the list.
         app.openSection("sidebar.clients")
         app.openSection("sidebar.prospects")
@@ -67,12 +74,47 @@ final class ProspectsE2ETests: XCTestCase {
         XCTAssertTrue(convert.waitForExistence(timeout: E2E.timeout))
         convert.click()
         app.element("sheet.primary").click()
-        XCTAssertTrue(app.anyElement(containing: "Nº 32").waitForExistence(timeout: E2E.timeout))
+        app.clientHeader(contains: "Nº 32", "Beatriz Nogueira")
 
         app.openSection("sidebar.clients")
         XCTAssertTrue(app.tableItem(containing: "Beatriz Nogueira").waitForExistence(timeout: E2E.timeout))
         app.openSection("sidebar.prospects")
         XCTAssertTrue(app.tableItem(containing: "Beatriz Nogueira").waitForDisappearance(),
                       "Quem virou cliente continuou em Paquerinhas")
+    }
+
+    @MainActor
+    func testNewProspectFromAClientFileComesWithThatClient() {
+        let app = E2E.launch()
+        let row = app.tableItem(containing: "Ana e Pedro Lima")
+        XCTAssertTrue(row.waitForExistence(timeout: E2E.timeout))
+        row.click()
+        app.clientHeader(contains: "Nº 30")
+
+        let add = app.element("client.newProspect")
+        XCTAssertTrue(add.waitForExistence(timeout: E2E.timeout))
+        add.click()
+        app.fill("Indicada pela Ana", into: "client.name")
+        XCTAssertTrue(app.element("sheet.primary").isEnabled, "O cliente da ficha já deveria vir escolhido")
+        app.element("sheet.primary").click()
+
+        let newRow = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "client.prospectRow", "Indicada pela Ana"))
+            .firstMatch
+        XCTAssertTrue(newRow.waitForExistence(timeout: E2E.timeout), "A paquerinha nova deveria aparecer na ficha do cliente responsável")
+    }
+
+    @MainActor
+    func testProspectWithoutResponsibleIsFlaggedUntilOneIsChosen() {
+        let app = E2E.launch()
+        app.openSection("sidebar.prospects")
+        let bar = app.element("prospects.missingResponsible")
+        XCTAssertTrue(bar.waitForExistence(timeout: E2E.timeout), "Marcos Vieira não tem responsável e deveria ser avisado")
+
+        bar.buttons["Marcos Vieira"].firstMatch.click()
+        app.choose("Nº 27 · Juliana Rocha", in: "client.responsible")
+        app.element("sheet.primary").click()
+
+        XCTAssertTrue(bar.waitForDisappearance(), "O aviso deveria sumir depois de escolher o responsável")
     }
 }

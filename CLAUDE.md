@@ -13,7 +13,8 @@ macOS app (SwiftUI + SwiftData, Swift 6, macOS 14+) that Marina, a financial pla
 The user's rule: no new version may lose any data. Data lives in the SwiftData store `OndeAnotarStore` inside the app's container on Marina's Mac.
 
 - Never rename the store (`Persistence.storeName`), an entity or an attribute, and never delete store files. Build 1 used another store name, and build 2 opened empty: `LegacyStoreImporter` now brings build 1's data back.
-- Changing a model means a new schema version: freeze the current models in `SchemaV<N>`, add `SchemaV<N+1>` and a `MigrationStage` in `OndeAnotar/Models/Schema/SchemaVersions.swift`, add the fixture of the build being replaced to `scripts/make-store-fixtures.sh` (generated from that build's commit, never from current code), and test in `DataSafetyTests` that it opens with every field. `DataSafetyTests.currentModelsMatchBuild2Store` fails on purpose when a model changes without this.
+- Changing a model means a new schema version: freeze the current models in `SchemaV<N>`, add `SchemaV<N+1>` and a `MigrationStage` in `OndeAnotar/Models/Schema/SchemaVersions.swift`, add the fixture of the build being replaced to `scripts/make-store-fixtures.sh` (generated from that build's commit, never from current code), and test in `DataSafetyTests` that it opens with every field. `DataSafetyTests.currentSchemaIsFrozen` fails on purpose when a model changes without this (it prints the new value for `OndeAnotarTests/Fixtures/CurrentSchema-hashes.json`).
+- Build 4 introduced `SchemaV3` (responsible client of a prospect, "De onde veio"); builds 2 and 3 wrote `SchemaV2`. After build 4 ships, add its fixture to `scripts/make-store-fixtures.sh` from its commit.
 - Before a new build opens the store, `StoreBackups` copies it to `Application Support/Cópias automáticas` (Ajustes → Backup → Mostrar no Finder).
 
 ## Conventions

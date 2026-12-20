@@ -117,7 +117,7 @@ struct ModelServicesTests {
         var draft = ClientDraft()
         draft.number = 7
         draft.name = "  Carla  "
-        draft.birthday = "27/01/1985"
+        draft.birthday = "27/01"
         draft.spreadsheetURL = "docs.google.com/spreadsheets/d/x"
         #expect(draft.maskedFieldsAreValid)
 
@@ -128,7 +128,7 @@ struct ModelServicesTests {
         #expect(client.birthday != nil)
         #expect(client.spreadsheetURL == "https://docs.google.com/spreadsheets/d/x")
 
-        draft.birthday = "31/02/1985"
+        draft.birthday = "31/02"
         #expect(!draft.maskedFieldsAreValid)
     }
 

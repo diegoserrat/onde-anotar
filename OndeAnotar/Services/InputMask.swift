@@ -8,6 +8,8 @@ enum InputMask: Sendable {
     case postalCode
     /// 19/10/1989
     case date
+    /// 19/10: birthdays are kept as day and month only.
+    case birthday
     /// Lowercase, no spaces.
     case email
 
@@ -16,6 +18,7 @@ enum InputMask: Sendable {
         case .phone: "(31) 99999-9999"
         case .postalCode: "00000-000"
         case .date: "dd/mm/aaaa"
+        case .birthday: "dd/mm"
         case .email: "nome@exemplo.com"
         }
     }
@@ -26,6 +29,7 @@ enum InputMask: Sendable {
         case .phone: "Telefone incompleto: use DDD e número."
         case .postalCode: "O CEP tem 8 números."
         case .date: "Data inválida. Use dia/mês/ano, como 19/10/1989."
+        case .birthday: "Data inválida. Use dia/mês, como 19/10."
         case .email: "E-mail inválido."
         }
     }
@@ -35,6 +39,7 @@ enum InputMask: Sendable {
         case .phone: Self.formatPhone(text)
         case .postalCode: Self.formatPostalCode(text)
         case .date: Self.formatDate(text)
+        case .birthday: Self.formatDayMonth(text)
         case .email: text.filter { !$0.isWhitespace }.lowercased()
         }
     }
@@ -49,6 +54,8 @@ enum InputMask: Sendable {
             return text.filter(\.isNumber).count == 8
         case .date:
             return Dates.parseTyped(text) != nil
+        case .birthday:
+            return Dates.parseBirthday(text) != nil
         case .email:
             return text.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$"#, options: .regularExpression) != nil
         }
@@ -73,6 +80,12 @@ enum InputMask: Sendable {
         let digits = Array(text.filter(\.isNumber).prefix(8))
         guard digits.count > 5 else { return String(digits) }
         return String(digits.prefix(5)) + "-" + String(digits.dropFirst(5))
+    }
+
+    private static func formatDayMonth(_ text: String) -> String {
+        let digits = Array(text.filter(\.isNumber).prefix(4))
+        guard digits.count > 2 else { return String(digits) }
+        return String(digits.prefix(2)) + "/" + String(digits.dropFirst(2))
     }
 
     private static func formatDate(_ text: String) -> String {

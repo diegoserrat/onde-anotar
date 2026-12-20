@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// spreadsheets. Restoring never deletes anything: it only adds clients whose ID is new.
 enum BackupService {
     struct Archive: Codable {
-        var version = 3
+        var version = 4
         var exportedAt: Date
         var highestIssuedNumber: Int
         var clients: [ClientRecord]
@@ -45,6 +45,10 @@ enum BackupService {
         var convertedAt: Date?
         var contactIntervalDays: Int?
         var remindersEnabled: Bool?
+        // Added in version 4.
+        var origin: String?
+        /// ID of the responsible client of a prospect.
+        var responsibleClientID: UUID?
     }
 
     struct PersonRecord: Codable {
@@ -124,7 +128,9 @@ enum BackupService {
                 stage: c.stageRaw,
                 convertedAt: c.convertedAt,
                 contactIntervalDays: c.contactIntervalDays,
-                remindersEnabled: c.remindersEnabled
+                remindersEnabled: c.remindersEnabled,
+                origin: c.origin,
+                responsibleClientID: c.responsibleClient?.id
             )
         }
         let highest = max(highestIssued, clients.map(\.number).max() ?? 0)
@@ -149,9 +155,10 @@ enum BackupService {
         var ids = Set(existing.map(\.id))
         var namesByNumber: [Int: Set<String>] = [:]
         for client in existing where client.stage == .client {
-            namesByNumber[client.number, default: []].insert(client.name.comparableName)
+            namesByNumber[client.number, default: []].insert(client.name.comparableKey)
         }
         var result = RestoreResult(highestNumber: archive.highestIssuedNumber)
+        var restored: [Client] = []
 
         for record in archive.clients {
             if ids.contains(record.id) { result.alreadyPresent += 1; continue }
@@ -162,7 +169,7 @@ enum BackupService {
                     result.numberConflicts.append(record.number)
                     continue
                 case .keepUnlessSameName:
-                    if names.contains(record.name.comparableName) { result.alreadyPresent += 1; continue }
+                    if names.contains(record.name.comparableKey) { result.alreadyPresent += 1; continue }
                     result.sharedNumbers.append(record.number)
                 }
             }
@@ -192,6 +199,8 @@ enum BackupService {
             client.convertedAt = record.convertedAt
             client.contactIntervalDays = record.contactIntervalDays ?? 0
             client.remindersEnabled = record.remindersEnabled ?? true
+            client.origin = record.origin ?? ""
+            restored.append(client)
 
             for p in record.people {
                 let person = Person(name: p.name, position: p.position)
@@ -236,19 +245,21 @@ enum BackupService {
                 gift.client = client
             }
             ids.insert(record.id)
-            if stage == .client { namesByNumber[record.number, default: []].insert(record.name.comparableName) }
+            if stage == .client { namesByNumber[record.number, default: []].insert(record.name.comparableKey) }
             result.imported += 1
+        }
+        // Responsible clients last: the client may come later in the file or already be in the app.
+        let responsibleIDs = Dictionary(archive.clients.compactMap { r in r.responsibleClientID.map { (r.id, $0) } },
+                                        uniquingKeysWith: { first, _ in first })
+        if !responsibleIDs.isEmpty {
+            let everyone = Dictionary(try context.fetch(FetchDescriptor<Client>()).map { ($0.id, $0) },
+                                      uniquingKeysWith: { first, _ in first })
+            for client in restored {
+                if let id = responsibleIDs[client.id] { client.responsibleClient = everyone[id] }
+            }
         }
         try context.save()
         return result
-    }
-}
-
-private extension String {
-    /// Name compared without case, accents or extra spaces ("  Ana  Souza" == "ana souza").
-    var comparableName: String {
-        folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
-            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 

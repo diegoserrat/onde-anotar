@@ -7,7 +7,7 @@ struct PersonDraft: Identifiable {
     var existing: Person?
     var name = ""
     var gender: Gender = .unspecified
-    /// Typed birthday, "dd/mm/aaaa". Empty means no birthday.
+    /// Typed birthday, "dd/mm". Empty means no birthday.
     var birthday = ""
     var phone = ""
     var email = ""
@@ -21,7 +21,7 @@ struct ClientDraft {
     var name = ""
     var kind: ClientKind = .individual
     var gender: Gender = .unspecified
-    /// Typed birthday, "dd/mm/aaaa". Empty means no birthday.
+    /// Typed birthday, "dd/mm". Empty means no birthday.
     var birthday = ""
     var phone = ""
     var email = ""
@@ -33,6 +33,10 @@ struct ClientDraft {
     var city = ""
     var stateCode = ""
     var notes = ""
+    /// "De onde veio".
+    var origin = ""
+    /// Prospects: the responsible client. Required for a prospect.
+    var responsibleClient: Client?
     var spreadsheetURL = ""
     var spreadsheetName = ""
     /// 0 uses the default interval from Settings.
@@ -50,7 +54,7 @@ struct ClientDraft {
         name = client.name
         kind = client.kind
         gender = client.gender
-        birthday = Dates.typed(client.birthday)
+        birthday = Dates.typedBirthday(client.birthday)
         phone = client.phone
         email = client.email
         postalCode = client.postalCode
@@ -61,10 +65,12 @@ struct ClientDraft {
         city = client.city
         stateCode = client.stateCode
         notes = client.notes
+        origin = client.origin
+        responsibleClient = client.responsibleClient
         spreadsheetURL = client.spreadsheetURL
         spreadsheetName = client.spreadsheetName
         var list = client.sortedPeople.map {
-            PersonDraft(existing: $0, name: $0.name, gender: $0.gender, birthday: Dates.typed($0.birthday),
+            PersonDraft(existing: $0, name: $0.name, gender: $0.gender, birthday: Dates.typedBirthday($0.birthday),
                         phone: $0.phone, email: $0.email)
         }
         while list.count < 2 { list.append(PersonDraft()) }
@@ -75,12 +81,15 @@ struct ClientDraft {
     var maskedFieldsAreValid: Bool {
         var checks: [(String, InputMask)] = [(phone, .phone), (email, .email), (postalCode, .postalCode)]
         if kind == .couple {
-            for p in people { checks += [(p.birthday, .date), (p.phone, .phone), (p.email, .email)] }
+            for p in people { checks += [(p.birthday, .birthday), (p.phone, .phone), (p.email, .email)] }
         } else {
-            checks.append((birthday, .date))
+            checks.append((birthday, .birthday))
         }
         return checks.allSatisfy { text, mask in text.isEmpty || mask.isComplete(text) }
     }
+
+    /// A prospect always has a responsible client.
+    var responsibleClientIsValid: Bool { stage == .client || responsibleClient != nil }
 
     var spreadsheetLinkIsValid: Bool {
         spreadsheetURL.trimmed.isEmpty || SpreadsheetLink.url(spreadsheetURL) != nil
@@ -96,7 +105,7 @@ struct ClientDraft {
     }
 
     /// Writes the draft into `client`, creating, updating or deleting people as needed.
-    func apply(to client: Client, in context: ModelContext) {
+    func apply(to client: Client, in context: ModelContext, origins: [String] = []) {
         client.stage = stage
         client.number = stage == .prospect ? 0 : number
         client.contactIntervalDays = max(0, contactIntervalDays)
@@ -104,7 +113,7 @@ struct ClientDraft {
         client.name = name.trimmed
         client.kind = kind
         client.gender = kind == .couple ? .unspecified : gender
-        client.birthday = kind == .couple ? nil : Dates.parseTyped(birthday)
+        client.birthday = kind == .couple ? nil : Dates.parseBirthday(birthday, keeping: client.birthday)
         client.phone = phone
         client.email = email
         client.postalCode = postalCode
@@ -115,6 +124,9 @@ struct ClientDraft {
         client.city = city.trimmed
         client.stateCode = stateCode
         client.notes = notes
+        client.origin = ClientOrigins.canonical(origin, among: origins)
+        // The link stays after a prospect becomes a client, as a record of who was responsible.
+        if stage == .prospect || responsibleClient != nil { client.responsibleClient = responsibleClient }
         client.spreadsheetURL = SpreadsheetLink.normalized(spreadsheetURL)
         client.spreadsheetName = spreadsheetURL.trimmed.isEmpty ? "" : spreadsheetName.trimmed
 
@@ -132,7 +144,7 @@ struct ClientDraft {
                 }
                 person.name = draft.name.trimmed
                 person.gender = draft.gender
-                person.birthday = Dates.parseTyped(draft.birthday)
+                person.birthday = Dates.parseBirthday(draft.birthday, keeping: draft.existing?.birthday)
                 person.phone = draft.phone
                 person.email = draft.email
                 person.position = index

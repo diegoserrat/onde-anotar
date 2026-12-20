@@ -33,6 +33,9 @@ struct ProspectsView: View {
             .sorted { $0.daysUntilContactDue(settings) < $1.daysUntilContactDue(settings) }
     }
 
+    /// Prospects from before build 4 that still need a responsible client.
+    private var withoutResponsible: [Client] { active.filter(\.needsResponsibleClient) }
+
     private var rows: [Client] {
         prospects
             .filter { showsArchived ? $0.isArchived : !$0.isArchived }
@@ -66,6 +69,11 @@ struct ProspectsView: View {
                                       open: open, present: { sheet = $0 })
                             .padding([.horizontal, .top], 16)
                             .padding(.bottom, 8)
+                        if !withoutResponsible.isEmpty {
+                            MissingResponsibleBar(prospects: withoutResponsible) { sheet = .edit($0) }
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                        }
                     }
                     table
                 }
@@ -93,6 +101,14 @@ struct ProspectsView: View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("Nome", value: \.name) { NameCell(client: $0) }
                 .width(min: 200, ideal: 260)
+            TableColumn("Responsável", value: \.responsibleName) { client in
+                if let responsible = client.responsibleClient {
+                    Text(responsible.reference).lineLimit(1)
+                } else {
+                    Text("Escolher…").foregroundStyle(Color.emphasis)
+                }
+            }
+            .width(min: 140, ideal: 200)
             TableColumn("Próximo contato", value: \.nextContactDueDate) { client in
                 NextContactCell(client: client, settings: settings)
             }
@@ -265,5 +281,35 @@ struct NextContactCell: View {
         } else {
             Text("—").foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Lists the prospects that have no responsible client yet (registered before build 4).
+private struct MissingResponsibleBar: View {
+    let prospects: [Client]
+    let choose: (Client) -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.emphasis)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(prospects.count == 1
+                     ? "1 paquerinha sem cliente responsável"
+                     : "\(prospects.count) paquerinhas sem cliente responsável")
+                    .font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(prospects.prefix(6)) { prospect in
+                        Button(prospect.name) { choose(prospect) }
+                            .help("Escolher o cliente responsável por \(prospect.name)")
+                    }
+                    if prospects.count > 6 { Text("e mais \(prospects.count - 6)").foregroundStyle(.secondary) }
+                }
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.emphasis.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("prospects.missingResponsible")
     }
 }
