@@ -11,7 +11,11 @@ final class AlertsE2ETests: XCTestCase {
         app.openSection("sidebar.birthdays")
         let alert = app.element("birthdayAlert")
         XCTAssertTrue(alert.waitForExistence(timeout: E2E.timeout), "Aviso de aniversários não apareceu")
-        XCTAssertTrue(alert.buttons["Fernanda Castro"].firstMatch.exists, "Fernanda faz aniversário em 3 dias e deveria estar no aviso")
+        // The name is a link-style button: depending on the macOS version it is a button or a link.
+        let fernanda = alert.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR title == %@", "Fernanda Castro", "Fernanda Castro")).firstMatch
+        XCTAssertTrue(fernanda.waitForExistence(timeout: E2E.timeout),
+                      "Fernanda faz aniversário em 3 dias e deveria estar no aviso\n\(alert.debugDescription)")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
                                                              "1 semana antes", "1 semana antes")).firstMatch.exists,
                       "O aviso deveria dizer com quanta antecedência avisa")
@@ -48,7 +52,7 @@ final class AlertsE2ETests: XCTestCase {
         let toggle = app.element("settings.icloud")
         XCTAssertTrue(toggle.waitForExistence(timeout: E2E.timeout), "O iCloud deveria estar nos Ajustes")
         XCTAssertEqual(toggle.value as? Int ?? Int(toggle.value as? String ?? ""), 0, "O iCloud começa desligado")
-        XCTAssertTrue(app.element("settings.icloudStatus").waitForLabel(containing: "só neste Mac"),
+        XCTAssertTrue(app.anyElement(containing: "os dados ficam só neste Mac").waitForExistence(timeout: E2E.timeout),
                       "Desligado, os dados ficam só no Mac")
 
         app.element("settings.icloudInfo").click()
@@ -58,7 +62,7 @@ final class AlertsE2ETests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
 
         toggle.click()
-        XCTAssertTrue(app.element("settings.icloudStatus").waitForLabel(containing: "versão de testes"),
+        XCTAssertTrue(app.anyElement(containing: "versão de testes não usa o iCloud").waitForExistence(timeout: E2E.timeout),
                       "A versão de testes não usa o iCloud e deveria dizer isso")
     }
 }
