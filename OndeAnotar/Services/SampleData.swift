@@ -27,11 +27,12 @@ enum SampleData {
             calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
         }
         func daysAgo(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: .now)! }
-        let inTwoWeeks = calendar.date(byAdding: .day, value: 14, to: .now)!
+        // Inside the default birthday alert (1 week before).
+        let inThreeDays = calendar.date(byAdding: .day, value: 3, to: .now)!
 
         let seeds: [Seed] = [
             Seed(number: 31, name: "Fernanda Castro", kind: .individual, stateCode: "MG", city: "Belo Horizonte",
-                 gender: .female, birthday: inTwoWeeks, hasSpreadsheet: false, origin: "Instagram",
+                 gender: .female, birthday: inThreeDays, hasSpreadsheet: false, origin: "Instagram",
                  contacts: [(3, .whatsapp, "Confirmou o primeiro encontro")]),
             Seed(number: 30, name: "Ana e Pedro Lima", kind: .couple, stateCode: "MG", city: "Belo Horizonte",
                  gender: .unspecified, birthday: nil, origin: "Indicação",
@@ -133,13 +134,14 @@ enum SampleData {
         due.city = "Nova Lima"
         due.gender = .female
         due.phone = InputMask.phone.apply("31955550140")
-        due.createdAt = daysAgo(20)
+        due.createdAt = daysAgo(50)
         due.notes = "Indicação da Carla. Quer organizar as contas antes do casamento."
         due.origin = "Indicação"
         due.responsibleClient = clients[29]
         let message = Contact()
         context.insert(message)
-        message.date = daysAgo(10)
+        // Past the default of 30 days for prospects, so she is due.
+        message.date = daysAgo(35)
         message.channel = .whatsapp
         message.summary = "Mandei a apresentação da consultoria"
         message.client = due

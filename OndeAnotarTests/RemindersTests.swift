@@ -188,3 +188,61 @@ struct RemindersTests {
         #expect(ReminderInterval.title(30) == "1 mês")
     }
 }
+
+/// Build 5: alerts set in Settings. Prospects every 30 days, birthdays one week before.
+@Suite("Alert settings")
+@MainActor
+struct AlertSettingsTests {
+    @Test func defaultsAreOneMonthForProspectsAndOneWeekForBirthdays() throws {
+        let suite = "tests.alerts.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let settings = ReminderSettings.load(from: defaults)
+        #expect(settings.prospectIntervalDays == 30)
+        #expect(settings.birthdayLeadDays == 7)
+        #expect(settings.birthdayAlertsEnabled)
+    }
+
+    @Test func birthdayAlertCanBeOnTheDayOrTurnedOff() throws {
+        let suite = "tests.alerts.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.set(0, forKey: ReminderSettings.Keys.birthdayLeadDays)
+        var settings = ReminderSettings.load(from: defaults)
+        #expect(settings.birthdayLeadDays == 0, "0 (no dia) é uma escolha válida, não volta ao padrão")
+        #expect(settings.announcesBirthday(inDays: 0))
+        #expect(!settings.announcesBirthday(inDays: 1))
+
+        defaults.set(false, forKey: ReminderSettings.Keys.birthdayAlertsEnabled)
+        settings = ReminderSettings.load(from: defaults)
+        #expect(!settings.announcesBirthday(inDays: 0))
+    }
+
+    @Test func birthdaySoonFollowsTheChosenWindow() throws {
+        let container = try Persistence.makeInMemoryContainer()
+        let client = Client(number: 1, name: "Fernanda")
+        container.mainContext.insert(client)
+        client.birthday = Calendar.current.date(byAdding: .day, value: 5, to: .now)
+
+        #expect(client.isBirthdaySoon(ReminderSettings(birthdayLeadDays: 7)))
+        #expect(!client.isBirthdaySoon(ReminderSettings(birthdayLeadDays: 3)))
+        #expect(!client.isBirthdaySoon(ReminderSettings(birthdayAlertsEnabled: false)))
+        #expect(AttentionFilter.birthdaySoon.matches(client, settings: ReminderSettings(birthdayLeadDays: 7)))
+        client.isArchived = true
+        #expect(!client.isBirthdaySoon(ReminderSettings(birthdayLeadDays: 7)))
+    }
+
+    @Test func prospectIsDueAfterAMonthByDefault() throws {
+        let container = try Persistence.makeInMemoryContainer()
+        let prospect = Client(name: "Bia", stage: .prospect)
+        container.mainContext.insert(prospect)
+        prospect.createdAt = Calendar.current.date(byAdding: .day, value: -20, to: .now)!
+        #expect(!prospect.isContactDue(ReminderSettings()))
+        prospect.createdAt = Calendar.current.date(byAdding: .day, value: -31, to: .now)!
+        #expect(prospect.isContactDue(ReminderSettings()))
+    }
+
+    @Test func birthdayTitles() {
+        #expect(BirthdayLead.title(0) == "No dia")
+        #expect(BirthdayLead.title(7) == "1 semana antes")
+        #expect(BirthdayLead.title(3) == "3 dias antes")
+    }
+}

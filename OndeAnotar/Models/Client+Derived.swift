@@ -164,6 +164,11 @@ extension Client {
         return birthday.map { [PersonBirthday(id: id, name: name, date: $0)] } ?? []
     }
 
+    /// A birthday of this client (or of someone in the couple) is close enough to announce.
+    func isBirthdaySoon(_ settings: ReminderSettings) -> Bool {
+        !isArchived && daysUntilBirthday != Int.max && settings.announcesBirthday(inDays: daysUntilBirthday)
+    }
+
     /// Days until the next birthday (`Int.max` without a date).
     var daysUntilBirthday: Int {
         birthdays.map(\.daysUntil).min() ?? Int.max

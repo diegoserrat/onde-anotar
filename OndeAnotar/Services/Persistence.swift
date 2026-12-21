@@ -15,8 +15,9 @@ enum Persistence {
         ModelConfiguration(storeName, schema: schema(), cloudKitDatabase: .none).url
     }
 
-    /// Local store inside the app's container on the Mac. No server and no iCloud for now.
-    /// Before a new build opens it, the store is copied to "Cópias automáticas".
+    /// Store inside the app's container on the Mac, with an optional iCloud copy (`CloudSync`).
+    /// Before a new build opens it, and before it is first opened with iCloud, the store is
+    /// copied to "Cópias automáticas".
     static func makeContainer() -> ModelContainer {
         #if DEBUG
         // Demo mode (Debug only): in-memory store with sample clients.
@@ -35,6 +36,30 @@ enum Persistence {
             // A failed copy must not stop Marina from working; the store itself is untouched.
             print("Onde Anotar: automatic copy failed: \(error)")
         }
+        let defaults = AppDefaults.store
+        let useCloud = CloudSync.shouldUseCloud(
+            enabled: defaults.bool(forKey: CloudSync.Keys.enabled),
+            buildSupportsCloud: CloudSync.buildSupportsCloud,
+            isDemo: CommandLine.arguments.contains("-demo")
+        )
+        if useCloud, !defaults.bool(forKey: CloudSync.Keys.everOpenedWithCloud) {
+            do {
+                try StoreBackups.backUp(stores: [storeURL], label: "antes de ligar o iCloud")
+            } catch {
+                print("Onde Anotar: copy before iCloud failed: \(error)")
+            }
+        }
+        if useCloud {
+            do {
+                let container = try openStore(at: storeURL, cloud: true)
+                CloudSync.openedWithCloud = true
+                defaults.set(true, forKey: CloudSync.Keys.everOpenedWithCloud)
+                return container
+            } catch {
+                // iCloud must never keep Marina from her data: open the same store locally.
+                CloudSync.openingError = error.localizedDescription
+            }
+        }
         do {
             return try openStore(at: storeURL)
         } catch {
@@ -43,9 +68,10 @@ enum Persistence {
         }
     }
 
-    /// Opens (and, through the migration plan, upgrades) the store at `url`.
-    static func openStore(at url: URL) throws -> ModelContainer {
-        let configuration = ModelConfiguration(storeName, schema: schema(), url: url, cloudKitDatabase: .none)
+    /// Opens (and, through the migration plan, upgrades) the store at `url`, with or without iCloud.
+    static func openStore(at url: URL, cloud: Bool = false) throws -> ModelContainer {
+        let configuration = ModelConfiguration(storeName, schema: schema(), url: url,
+                                               cloudKitDatabase: CloudSync.database(useCloud: cloud))
         return try ModelContainer(for: schema(), migrationPlan: StoreMigrationPlan.self, configurations: configuration)
     }
 

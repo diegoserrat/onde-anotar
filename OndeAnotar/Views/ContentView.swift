@@ -3,6 +3,8 @@ import SwiftUI
 
 enum SidebarSection: Hashable {
     case clients, prospects, birthdays, gifts
+    /// Ajustes: a page of the window, opened from the bottom of the sidebar or with ⌘,.
+    case settings
 }
 
 struct ContentView: View {
@@ -16,10 +18,14 @@ struct ContentView: View {
     private var clientIntervalDays = ReminderSettings.defaultClientIntervalDays
     @AppStorage(ReminderSettings.Keys.prospectIntervalDays)
     private var prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
+    @AppStorage(ReminderSettings.Keys.birthdayAlertsEnabled) private var birthdayAlertsEnabled = true
+    @AppStorage(ReminderSettings.Keys.birthdayLeadDays)
+    private var birthdayLeadDays = ReminderSettings.defaultBirthdayLeadDays
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     private var settings: ReminderSettings {
-        ReminderSettings(clientIntervalDays: clientIntervalDays, prospectIntervalDays: prospectIntervalDays)
+        ReminderSettings(clientIntervalDays: clientIntervalDays, prospectIntervalDays: prospectIntervalDays,
+                         birthdayAlertsEnabled: birthdayAlertsEnabled, birthdayLeadDays: birthdayLeadDays)
     }
 
     private var customers: [Client] { clients.filter { !$0.isProspect } }
@@ -36,6 +42,7 @@ struct ContentView: View {
             Sidebar(section: sectionSelection, filters: filters, clients: customers,
                     prospectCount: prospects.filter { !$0.isArchived }.count,
                     dueProspectCount: prospects.filter { $0.isContactDue(settings) }.count,
+                    soonBirthdayCount: BirthdayAlerts.upcoming(in: clients, settings: settings).count,
                     settings: settings) {
                 section = .clients
                 path = []
@@ -50,9 +57,11 @@ struct ContentView: View {
                     case .prospects:
                         ProspectsView(prospects: prospects, open: open)
                     case .birthdays:
-                        BirthdaysView(clients: clients, open: open)
+                        BirthdaysView(clients: clients, settings: settings, open: open)
                     case .gifts:
                         GiftsView(open: open)
+                    case .settings:
+                        SettingsView()
                     }
                 }
                 .navigationDestination(for: UUID.self) { id in
@@ -75,6 +84,10 @@ struct ContentView: View {
         }
         #endif
         .appliesAppAppearance(appearance)
+        .onChange(of: appState.settingsRequests) {
+            section = .settings
+            path = []
+        }
         .sheet(item: $appState.newRecord) { stage in
             ClientFormView(client: nil, stage: stage) { created in
                 section = created.isProspect ? .prospects : .clients
@@ -104,6 +117,8 @@ struct Sidebar: View {
     let clients: [Client]
     let prospectCount: Int
     let dueProspectCount: Int
+    /// Birthdays inside the alert window set in Settings.
+    let soonBirthdayCount: Int
     let settings: ReminderSettings
     var onFilter: () -> Void
 
@@ -111,6 +126,8 @@ struct Sidebar: View {
     @AppStorage("filters.state.expanded") private var isStateExpanded = false
     @AppStorage("filters.kind.expanded") private var isKindExpanded = false
     @AppStorage("filters.attention.expanded") private var isAttentionExpanded = false
+    /// Each change plays the icon's animation: opening the section or passing the mouse over it.
+    @State private var iconTriggers: [SidebarSection: Int] = [:]
 
     private var active: [Client] { clients.filter { !$0.isArchived } }
 
@@ -130,19 +147,23 @@ struct Sidebar: View {
     var body: some View {
         List(selection: $section) {
             Section {
-                Label("Clientes", systemImage: "person.2")
+                sectionLabel("Clientes", icon: .clients, section: .clients)
                     .badge(active.count)
                     .tag(SidebarSection.clients)
                     .accessibilityIdentifier("sidebar.clients")
-                Label("Paquerinhas", systemImage: "sparkles")
+                sectionLabel("Paquerinhas", icon: .prospects, section: .prospects)
                     .badge(dueProspectCount > 0 ? Text("\(dueProspectCount)").foregroundStyle(Color.emphasis) : Text("\(prospectCount)"))
                     .help(dueProspectCount > 0 ? "\(dueProspectCount) na hora de falar" : "")
                     .tag(SidebarSection.prospects)
                     .accessibilityIdentifier("sidebar.prospects")
-                Label("Aniversários", systemImage: "birthday.cake")
+                sectionLabel("Aniversários", icon: .birthdays, section: .birthdays)
+                    .badge(soonBirthdayCount > 0 ? Text("\(soonBirthdayCount)").foregroundStyle(Color.emphasis) : nil)
+                    .help(soonBirthdayCount > 0 ? "\(soonBirthdayCount) aniversário(s) chegando" : "")
                     .tag(SidebarSection.birthdays)
-                Label("Presentes", systemImage: "gift")
+                    .accessibilityIdentifier("sidebar.birthdays")
+                sectionLabel("Presentes", icon: .gifts, section: .gifts)
                     .tag(SidebarSection.gifts)
+                    .accessibilityIdentifier("sidebar.gifts")
             }
             Section("Filtros") {
                 stateGroup
@@ -160,14 +181,72 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
-            Text("Onde Anotar")
-                .font(.brand(15))
-                .foregroundStyle(Color.brand)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Divider()
+                settingsButton
+                    .padding(.horizontal, 10)
+                Text("Onde Anotar")
+                    .font(.brand(15))
+                    .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                    .accessibilityHidden(true)
+            }
         }
+        .onChange(of: section) {
+            if let section { iconTriggers[section, default: 0] += 1 }
+        }
+        .onAppear {
+            // Something waiting: the icon moves once when the window opens.
+            if dueProspectCount > 0 { iconTriggers[.prospects, default: 0] += 1 }
+            if soonBirthdayCount > 0 { iconTriggers[.birthdays, default: 0] += 1 }
+        }
+    }
+
+    private func sectionLabel(_ title: String, icon: SectionIconKind, section: SidebarSection) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            SectionIcon(kind: icon, size: 18, trigger: iconTriggers[section, default: 0])
+        }
+        .onHover { inside in
+            if inside { iconTriggers[section, default: 0] += 1 }
+        }
+    }
+
+    /// "Ajustes" at the bottom of the sidebar, just above the app's name. It looks like a sidebar
+    /// row and is highlighted while the page is open.
+    private var settingsButton: some View {
+        let isOpen = section == .settings
+        return Button {
+            section = .settings
+        } label: {
+            HStack(spacing: 8) {
+                SettingsGear(trigger: iconTriggers[.settings, default: 0])
+                    .foregroundStyle(isOpen ? Color.white : Color.brand)
+                    .frame(width: 18)
+                Text("Ajustes")
+                    .fontWeight(isOpen ? .medium : .regular)
+                Spacer()
+                Text("⌘,")
+                    .font(.caption)
+                    .foregroundStyle(isOpen ? Color.white.opacity(0.75) : Color.secondary)
+            }
+            .foregroundStyle(isOpen ? Color.white : Color.primary)
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(isOpen ? Color(nsColor: .selectedContentBackgroundColor) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { iconTriggers[.settings, default: 0] += 1 }
+        }
+        .accessibilityLabel("Ajustes")
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityIdentifier("sidebar.settings")
+        .help("Alertas, aparência e dados (⌘,)")
     }
 
     private var stateGroup: some View {

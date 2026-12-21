@@ -2,10 +2,9 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings (⌘,): numbering, backup and CSV import/export.
+/// Ajustes: a page of the main window, opened from the bottom of the sidebar or with ⌘,.
+/// Alerts, appearance, iCloud and backup.
 struct SettingsView: View {
-    private enum ImportMode { case backup, csv }
-
     @Environment(\.modelContext) private var context
     @AppStorage(ClientNumbering.storageKey) private var highestIssued = 0
     @Query private var clients: [Client]
@@ -14,77 +13,114 @@ struct SettingsView: View {
     private var clientIntervalDays = ReminderSettings.defaultClientIntervalDays
     @AppStorage(ReminderSettings.Keys.prospectIntervalDays)
     private var prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
+    @AppStorage(ReminderSettings.Keys.birthdayAlertsEnabled) private var birthdayAlertsEnabled = true
+    @AppStorage(ReminderSettings.Keys.birthdayLeadDays)
+    private var birthdayLeadDays = ReminderSettings.defaultBirthdayLeadDays
 
     @State private var exportedFile: ExportedFile?
     @State private var exportedType: UTType = .json
     @State private var exportedName = ""
     @State private var isExporting = false
     @State private var isImporting = false
-    @State private var importMode: ImportMode = .backup
     @State private var message: String?
+    @AppStorage(CloudSync.Keys.enabled) private var cloudEnabled = false
+    @State private var isShowingCloudInfo = false
+
+    private var cloudStatus: CloudSync.Status {
+        CloudSync.status(enabled: cloudEnabled, openedWithCloud: CloudSync.openedWithCloud,
+                         buildSupportsCloud: CloudSync.buildSupportsCloud,
+                         hasAccount: CloudSync.hasAccount, openingError: CloudSync.openingError)
+    }
 
     var body: some View {
         Form {
             Section {
-                Picker("Aparência", selection: $appearance) {
+                intervalPicker("Paquerinhas: falar a cada", selection: $prospectIntervalDays)
+                    .accessibilityIdentifier("settings.prospectInterval")
+                intervalPicker("Clientes: falar a cada", selection: $clientIntervalDays)
+                Toggle("Avisar aniversários", isOn: $birthdayAlertsEnabled)
+                    .accessibilityIdentifier("settings.birthdayAlerts")
+                if birthdayAlertsEnabled {
+                    Picker("Aniversário: avisar", selection: $birthdayLeadDays) {
+                        ForEach(BirthdayLead.options, id: \.self) { Text(BirthdayLead.title($0)).tag($0) }
+                    }
+                    .accessibilityIdentifier("settings.birthdayLead")
+                }
+                Button("Voltar aos padrões") {
+                    prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
+                    clientIntervalDays = ReminderSettings.defaultClientIntervalDays
+                    birthdayAlertsEnabled = true
+                    birthdayLeadDays = ReminderSettings.defaultBirthdayLeadDays
+                }
+                .buttonStyle(.link)
+            } header: {
+                Label("Alertas", systemImage: "bell")
+            } footer: {
+                Text("Padrões: paquerinhas a cada 1 mês, clientes a cada 1 mês e aniversário 1 semana antes. Passado o prazo desde o último contato, a paquerinha aparece no aviso da tela Paquerinhas e o cliente no filtro \u{201C}Hora de falar\u{201D}; cada um pode ter o seu prazo no cadastro. Os aniversários chegando aparecem no topo da tela Aniversários e no número ao lado dela. O app não manda notificações.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Picker("Tema", selection: $appearance) {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+            } header: {
+                Text("Aparência")
             } footer: {
                 Text("O botão de lua e sol na barra (⇧⌘L) troca na hora. \u{201C}Igual ao Mac\u{201D} volta a seguir o sistema.")
                     .foregroundStyle(.secondary)
             }
 
-            Section("Numeração de clientes") {
-                LabeledContent("Próximo número", value: String(ClientNumbering.next(in: context, highestIssued: highestIssued)))
-                Text("O número é a ordem de chegada do cliente. Nunca se repete e não é reaproveitado, mesmo se um cliente for excluído. Paquerinhas só recebem número quando viram clientes. Cada cadastro também tem um ID interno, que aparece nos dados.")
-                    .font(.callout)
+            Section {
+                LabeledContent {
+                    Toggle("Guardar no iCloud", isOn: $cloudEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityIdentifier("settings.icloud")
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Guardar no iCloud")
+                        Button {
+                            isShowingCloudInfo.toggle()
+                        } label: {
+                            Image(systemName: "info.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Vantagens e onde os dados ficam")
+                        .accessibilityLabel("Sobre o iCloud")
+                        .accessibilityIdentifier("settings.icloudInfo")
+                        .popover(isPresented: $isShowingCloudInfo, arrowEdge: .bottom) {
+                            CloudInfoView()
+                        }
+                    }
+                }
+                if case .waitingForRestart = cloudStatus {
+                    LabeledContent("Vale quando o app abrir de novo") {
+                        Button("Fechar o app agora") { NSApp.terminate(nil) }
+                            .accessibilityIdentifier("settings.icloudQuit")
+                    }
+                }
+            } header: {
+                Text("iCloud")
+            } footer: {
+                Text(CloudSync.message(for: cloudStatus))
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings.icloudStatus")
             }
 
             Section {
-                intervalPicker("Clientes: falar a cada", selection: $clientIntervalDays)
-                intervalPicker("Paquerinhas: falar a cada", selection: $prospectIntervalDays)
+                LabeledContent("Arquivo de backup") {
+                    HStack {
+                        Button("Exportar…", action: exportBackup)
+                        Button("Restaurar…") { isImporting = true }
+                    }
+                }
             } header: {
-                Text("Lembretes de contato")
+                Text("Backup")
             } footer: {
-                Text("Passado o prazo desde o último contato, o cliente entra no filtro \u{201C}Hora de falar\u{201D} e a paquerinha aparece no aviso da tela Paquerinhas. Cada um pode ter o seu prazo no cadastro. O app não manda notificações.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Backup") {
                 Text("Os dados ficam só neste Mac. Exporte um backup com frequência e guarde numa pasta segura, como o Dropbox.")
-                    .font(.callout)
                     .foregroundStyle(.secondary)
-                HStack {
-                    Button("Exportar backup…", action: exportBackup)
-                    Button("Restaurar backup…") {
-                        importMode = .backup
-                        isImporting = true
-                    }
-                }
-                LabeledContent("Cópias automáticas") {
-                    Button("Mostrar no Finder") {
-                        try? FileManager.default.createDirectory(at: StoreBackups.folder, withIntermediateDirectories: true)
-                        NSWorkspace.shared.open(StoreBackups.folder)
-                    }
-                }
-                Text("Antes de cada versão nova abrir os dados, o app guarda uma cópia deles. As \(StoreBackups.keep) cópias mais recentes ficam guardadas.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Planilhas (CSV)") {
-                Text("Para trazer os clientes que já existem, salve a planilha como CSV com as colunas: \(CSVService.acceptedColumns). Só a coluna nome é obrigatória.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Button("Importar clientes de CSV…") {
-                        importMode = .csv
-                        isImporting = true
-                    }
-                    Button("Exportar lista de clientes…", action: exportCSV)
-                }
             }
 
             Section("Endereço pelo CEP") {
@@ -100,12 +136,15 @@ struct SettingsView: View {
             #endif
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 840)
-        .appliesAppAppearance(appearance)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .navigationTitle("Ajustes")
+        .navigationSubtitle("Alertas, aparência e dados")
+        .accessibilityIdentifier("settings.page")
         .fileExporter(isPresented: $isExporting, document: exportedFile, contentType: exportedType, defaultFilename: exportedName) { result in
             if case .failure(let error) = result { message = error.localizedDescription }
         }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: importMode == .csv ? [.commaSeparatedText, .plainText] : [.json]) { result in
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
             importFile(result)
         }
         .alert("Onde Anotar", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -136,13 +175,6 @@ struct SettingsView: View {
         }
     }
 
-    private func exportCSV() {
-        exportedFile = ExportedFile(data: CSVService.exportClients(clients))
-        exportedType = .commaSeparatedText
-        exportedName = "Clientes \(today).csv"
-        isExporting = true
-    }
-
     private func importFile(_ result: Result<URL, Error>) {
         guard case .success(let url) = result else {
             if case .failure(let error) = result { message = error.localizedDescription }
@@ -152,17 +184,58 @@ struct SettingsView: View {
         defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            switch importMode {
-            case .backup:
-                let restored = try BackupService.restore(data, into: context)
-                highestIssued = max(highestIssued, restored.highestNumber)
-                message = restored.message
-            case .csv:
-                let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
-                message = CSVService.importClients(text, into: context, highestIssued: highestIssued).message
-            }
+            let restored = try BackupService.restore(data, into: context)
+            highestIssued = max(highestIssued, restored.highestNumber)
+            message = restored.message
         } catch {
             message = "Não consegui ler o arquivo: \(error.localizedDescription)"
+        }
+    }
+}
+
+/// The "i" next to "Guardar no iCloud": what turning it on gives and where the data stays.
+struct CloudInfoView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Guardar no iCloud", systemImage: "icloud")
+                .font(.headline)
+                .foregroundStyle(Color.brand)
+            group("Vantagens", [
+                ("Uma cópia fora deste Mac.", "Se ele quebrar, for trocado ou roubado, tudo volta ao entrar com a mesma conta Apple."),
+                ("Continuidade entre aparelhos.", "Os mesmos clientes nos outros Macs e, quando houver a versão para iPad, no iPad também."),
+                ("Sem esforço.", "Cada mudança vai sozinha, sem exportar backup."),
+            ])
+            group("Onde os dados ficam", [
+                ("No iCloud da sua conta Apple,", "numa área privada do app. Só você acessa; nem quem fez o app vê."),
+                ("Criptografados", "no caminho e guardados na Apple."),
+                ("E continuam neste Mac.", "O app funciona sem internet e envia quando a conexão volta."),
+                ("Ocupa pouco espaço:", "são textos; só planilhas anexadas pesam mais."),
+            ])
+            Divider()
+            Text("Ao desligar, nada some deste Mac.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(width: 380, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings.icloudInfoPanel")
+    }
+
+    private func group(_ title: String, _ items: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.caption.weight(.bold))
+                .tracking(0.6)
+                .foregroundStyle(Color.emphasis)
+            ForEach(items, id: \.0) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("•")
+                    (Text(item.0).bold() + Text(" ") + Text(item.1).foregroundStyle(.secondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+            }
         }
     }
 }

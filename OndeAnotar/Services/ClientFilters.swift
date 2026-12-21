@@ -8,6 +8,8 @@ final class AppState {
     var newRecord: ClientStage?
     /// A message shown once when the window opens (e.g. data brought back from build 1).
     var notice: Notice?
+    /// Bumped by ⌘, (app menu → Ajustes…): the window opens the Ajustes page.
+    var settingsRequests = 0
 
     struct Notice: Equatable {
         var title: String
@@ -17,26 +19,27 @@ final class AppState {
 
 /// Ready-made "attention" filters in the sidebar.
 enum AttentionFilter: String, CaseIterable, Identifiable {
-    case contactDue, birthdayIn30Days, noMeetings, archived
+    case contactDue, birthdaySoon, noMeetings, archived
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .contactDue: "Hora de falar"
-        case .birthdayIn30Days: "Aniversário em 30 dias"
+        case .birthdaySoon: "Aniversário chegando"
         case .noMeetings: "Ainda sem encontros"
         case .archived: "Arquivados"
         }
     }
 
-    /// "Hora de falar" uses each client's own interval (or the default from Settings).
+    /// "Hora de falar" uses each client's own interval (or the default from Settings);
+    /// "Aniversário chegando" uses how early Settings announces birthdays.
     func matches(_ client: Client, today: Date = .now, settings: ReminderSettings = .load()) -> Bool {
         switch self {
         case .contactDue:
             return client.isContactDue(settings, today: today)
-        case .birthdayIn30Days:
-            return client.daysUntilBirthday <= 30
+        case .birthdaySoon:
+            return client.isBirthdaySoon(settings)
         case .noMeetings:
             return client.meetingCount == 0
         case .archived:

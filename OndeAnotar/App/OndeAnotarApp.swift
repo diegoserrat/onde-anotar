@@ -47,6 +47,11 @@ struct OndeAnotarApp: App {
                 Button("Nova paquerinha") { appState.newRecord = .prospect }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+            // Ajustes is a page of the main window, not a window of its own.
+            CommandGroup(replacing: .appSettings) {
+                Button("Ajustes…") { appState.settingsRequests += 1 }
+                    .keyboardShortcut(",")
+            }
             CommandGroup(after: .toolbar) {
                 Button("Alternar modo claro e escuro") {
                     AppDefaults.store.set(AppAppearance.toggled.rawValue, forKey: AppAppearance.storageKey)
@@ -54,12 +59,5 @@ struct OndeAnotarApp: App {
                 .keyboardShortcut("l", modifiers: [.command, .shift])
             }
         }
-
-        Settings {
-            SettingsView()
-                .environment(\.locale, Dates.locale)
-                .defaultAppStorage(AppDefaults.store)
-        }
-        .modelContainer(container)
     }
 }

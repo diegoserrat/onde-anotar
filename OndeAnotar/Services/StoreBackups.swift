@@ -64,16 +64,25 @@ enum StoreBackups {
             return nil
         }
 
+        let destination = try backUp(stores: existing, label: "antes da build \(build)", into: folder, now: now)
+        defaults.set(build, forKey: lastBuildKey)
+        return destination
+    }
+
+    /// Copies `stores` now into `<date> <label>` and keeps the newest `keep` copies.
+    /// Used before each new build and before the store is opened with iCloud for the first time.
+    @discardableResult
+    static func backUp(stores: [URL], label: String, into folder: URL = folder, now: Date = .now) throws -> URL? {
+        let existing = stores.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+        guard !existing.isEmpty else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH'h'mm'm'ss"
-        let stamp = formatter.string(from: now)
-        let destination = folder.appending(path: "\(stamp) antes da build \(build)", directoryHint: .isDirectory)
+        let destination = folder.appending(path: "\(formatter.string(from: now)) \(label)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         for store in existing {
             try StoreFiles.copy(storeAt: store, to: destination.appending(path: store.lastPathComponent))
         }
-        defaults.set(build, forKey: lastBuildKey)
         try prune(folder, keeping: keep)
         return destination
     }

@@ -1,0 +1,65 @@
+import XCTest
+
+/// Build 5: birthday alert on the Aniversários screen and in the sidebar badge, and the
+/// Ajustes page opened from the bottom of the sidebar.
+final class AlertsE2ETests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor
+    func testBirthdayAlertListsWhoHasABirthdayThisWeek() {
+        let app = E2E.launch()
+        app.openSection("sidebar.birthdays")
+        let alert = app.element("birthdayAlert")
+        XCTAssertTrue(alert.waitForExistence(timeout: E2E.timeout), "Aviso de aniversários não apareceu")
+        XCTAssertTrue(alert.buttons["Fernanda Castro"].firstMatch.exists, "Fernanda faz aniversário em 3 dias e deveria estar no aviso")
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                                             "1 semana antes", "1 semana antes")).firstMatch.exists,
+                      "O aviso deveria dizer com quanta antecedência avisa")
+    }
+
+    @MainActor
+    func testSettingsPageOpensFromTheSidebarAndChangesTheBirthdayAlert() {
+        let app = E2E.launch()
+        app.openSection("sidebar.settings")
+        XCTAssertTrue(app.element("settings.birthdayLead").waitForExistence(timeout: E2E.timeout),
+                      "A página de Ajustes deveria abrir na janela principal")
+        XCTAssertEqual(app.windows.count, 1, "Ajustes é uma página da janela, não uma janela nova")
+        XCTAssertFalse(app.anyElement(containing: "Planilhas (CSV)").exists, "Planilhas saiu dos Ajustes")
+        XCTAssertFalse(app.anyElement(containing: "Numeração de clientes").exists, "Numeração saiu dos Ajustes")
+        XCTAssertFalse(app.anyElement(containing: "Cópias automáticas").exists, "Cópias automáticas saiu dos Ajustes")
+
+        app.choose("1 mês antes", in: "settings.birthdayLead")
+        app.openSection("sidebar.birthdays")
+        let alert = app.element("birthdayAlert")
+        XCTAssertTrue(alert.waitForExistence(timeout: E2E.timeout), "Aviso de aniversários não apareceu")
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                                             "1 mês antes", "1 mês antes")).firstMatch.exists,
+                      "O aviso deveria seguir o prazo escolhido em Ajustes")
+
+        // ⌘, comes back to the page.
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(app.element("settings.birthdayLead").waitForExistence(timeout: E2E.timeout), "⌘, deveria abrir os Ajustes")
+    }
+
+    @MainActor
+    func testICloudSwitchExplainsWhereTheDataGoes() {
+        let app = E2E.launch()
+        app.openSection("sidebar.settings")
+        let toggle = app.element("settings.icloud")
+        XCTAssertTrue(toggle.waitForExistence(timeout: E2E.timeout), "O iCloud deveria estar nos Ajustes")
+        XCTAssertEqual(toggle.value as? Int ?? Int(toggle.value as? String ?? ""), 0, "O iCloud começa desligado")
+        XCTAssertTrue(app.element("settings.icloudStatus").waitForLabel(containing: "só neste Mac"),
+                      "Desligado, os dados ficam só no Mac")
+
+        app.element("settings.icloudInfo").click()
+        XCTAssertTrue(app.anyElement(containing: "Uma cópia fora deste Mac").waitForExistence(timeout: E2E.timeout),
+                      "O i deveria mostrar as vantagens")
+        XCTAssertTrue(app.anyElement(containing: "No iCloud da sua conta Apple").exists, "O i deveria dizer onde os dados ficam")
+        app.typeKey(.escape, modifierFlags: [])
+
+        toggle.click()
+        XCTAssertTrue(app.element("settings.icloudStatus").waitForLabel(containing: "versão de testes"),
+                      "A versão de testes não usa o iCloud e deveria dizer isso")
+    }
+}
+
