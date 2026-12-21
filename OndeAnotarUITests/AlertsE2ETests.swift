@@ -62,9 +62,10 @@ final class AlertsE2ETests: XCTestCase {
         XCTAssertTrue(app.anyElement(containing: "No iCloud da sua conta Apple").exists, "O i deveria dizer onde os dados ficam")
         app.typeKey(.escape, modifierFlags: [])
 
-        toggle.click()
-        XCTAssertTrue(app.anyElement(containing: "versão de testes não usa o iCloud").waitForExistence(timeout: E2E.timeout),
-                      "A versão de testes não usa o iCloud e deveria dizer isso")
+        // A build without iCloud says it is coming and does not let it be turned on.
+        XCTAssertTrue(app.anyElement(containing: "O iCloud chega numa próxima versão").exists,
+                      "Sem iCloud nesta versão, o Ajustes deveria dizer que ele chega depois")
+        XCTAssertFalse(toggle.isEnabled, "Sem iCloud nesta versão, o botão não deveria ligar")
     }
 }
 

@@ -22,7 +22,7 @@ The user's rule: no new version may lose any data. Data lives in the SwiftData s
 ## iCloud
 
 - `CloudSync`: off by default, chosen in Ajustes, applied when the app opens; the store is copied before it is first opened with iCloud, and a failure opens the same store locally.
-- Only Release builds carry the iCloud entitlements (`OndeAnotar-Release.entitlements`). Debug, tests and CI (ad-hoc signed) must stay without them, or the app won't launch.
+- The iCloud entitlements are in `OndeAnotar-iCloud.entitlements`, not used yet: build 5 shipped without iCloud (the user's choice) and Ajustes shows the switch disabled, "chega numa próxima versão". To turn iCloud on, after the setup in the README, point the Release `CODE_SIGN_ENTITLEMENTS` at that file. Debug, tests and CI (ad-hoc signed) must never carry them, or the app won't launch (`scripts/regression.py` checks it).
 - Once iCloud ships, model changes are additive only, and the CloudKit schema is deployed to Production before the build ships.
 - Archiving with iCloud needs this Mac registered as a device in team J9L37XX4RB (see README).
 

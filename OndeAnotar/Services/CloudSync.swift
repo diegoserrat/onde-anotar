@@ -8,8 +8,9 @@ import SwiftData
 ///   Mac, turning it off keeps everything on the Mac.
 /// - The choice applies when the app opens, so the store is never swapped while in use.
 /// - Before the store is first opened with iCloud, it is copied to "Cópias automáticas".
-/// - Only builds signed with the iCloud entitlements (`OndeAnotar-Release.entitlements`:
-///   TestFlight and App Store) use it. Debug builds, tests and CI keep the store local.
+/// - Only builds signed with the iCloud entitlements use it. They are kept in
+///   `OndeAnotar-iCloud.entitlements` until the iCloud setup is done (README): then the
+///   Release configuration points at that file. Debug builds, tests and CI stay local.
 /// - With iCloud on, model changes must be additive: new attributes with a default value or
 ///   optional, never renamed or removed. The CloudKit schema goes to Production in the
 ///   CloudKit Console before a build that changes it ships.
@@ -54,7 +55,7 @@ enum CloudSync {
         case onWithoutAccount
         /// The switch changed; it applies when the app opens again.
         case waitingForRestart(turningOn: Bool)
-        /// A Debug or test build, without iCloud.
+        /// A build without iCloud (Debug, tests, and the builds before the iCloud setup).
         case notInThisBuild
         /// iCloud was chosen but the store opened without it.
         case failed(String)
@@ -62,7 +63,7 @@ enum CloudSync {
 
     static func status(enabled: Bool, openedWithCloud: Bool, buildSupportsCloud: Bool,
                        hasAccount: Bool, openingError: String?) -> Status {
-        if enabled, !buildSupportsCloud { return .notInThisBuild }
+        if !buildSupportsCloud { return .notInThisBuild }
         if enabled, !openedWithCloud, let openingError { return .failed(openingError) }
         if enabled != openedWithCloud { return .waitingForRestart(turningOn: enabled) }
         guard enabled else { return .off }
@@ -82,7 +83,7 @@ enum CloudSync {
         case .waitingForRestart(false):
             "O iCloud desliga na próxima vez que o app abrir. Nada some deste Mac."
         case .notInThisBuild:
-            "Esta versão de testes não usa o iCloud. Ele funciona na versão do TestFlight e da App Store."
+            "O iCloud chega numa próxima versão do app. Por enquanto, os dados ficam só neste Mac."
         case .failed(let error):
             "Não deu para abrir com o iCloud, então os dados abriram só deste Mac. O app tenta de novo na próxima vez. (\(error))"
         }

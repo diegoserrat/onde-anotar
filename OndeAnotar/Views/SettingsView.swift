@@ -77,6 +77,8 @@ struct SettingsView: View {
                     Toggle("Guardar no iCloud", isOn: $cloudEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
+                        // Builds without iCloud: it can't be turned on (only off, if it ever was).
+                        .disabled(!CloudSync.buildSupportsCloud && !cloudEnabled)
                         .accessibilityIdentifier("settings.icloud")
                 } label: {
                     HStack(spacing: 6) {

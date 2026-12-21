@@ -38,6 +38,8 @@ struct CloudSyncTests {
         #expect(status(true, opened: false) == .waitingForRestart(turningOn: true))
         #expect(status(false, opened: true) == .waitingForRestart(turningOn: false))
         #expect(status(true, opened: false, supported: false) == .notInThisBuild)
+        #expect(status(false, opened: false, supported: false) == .notInThisBuild)
+        #expect(CloudSync.message(for: .notInThisBuild).contains("próxima versão"))
         #expect(status(true, opened: false, error: "sem rede") == .failed("sem rede"))
         #expect(CloudSync.message(for: .off).contains("só neste Mac"))
         #expect(CloudSync.message(for: .waitingForRestart(turningOn: true)).contains("cópia"))

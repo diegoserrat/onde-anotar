@@ -217,7 +217,7 @@ def preflight() -> list:
         if "com.apple.developer." in DEBUG_ENTITLEMENTS.read_text():
             problems.append(f"{DEBUG_ENTITLEMENTS.name} (Debug) tem permissões que exigem perfil da Apple "
                             "(iCloud, push…): o CI e os testes assinam sem perfil e o app não abriria. "
-                            "Elas ficam só em OndeAnotar-Release.entitlements.")
+                            "Elas ficam só em OndeAnotar-iCloud.entitlements (Release).")
     except OSError:
         problems.append(f"{DEBUG_ENTITLEMENTS.name} não encontrado.")
     output = io.StringIO()
