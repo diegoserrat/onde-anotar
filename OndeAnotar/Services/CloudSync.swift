@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import Security
 import SwiftData
@@ -11,6 +12,8 @@ import SwiftData
 /// - Only builds signed with the iCloud entitlements use it. They are kept in
 ///   `OndeAnotar-iCloud.entitlements` until the iCloud setup is done (README): then the
 ///   Release configuration points at that file. Debug builds, tests and CI stay local.
+/// - The app links CloudKit.framework itself (OTHER_LDFLAGS): the App Sandbox lets an app reach
+///   the iCloud daemon only when its binary loads CloudKit, and SwiftData alone does not.
 /// - With iCloud on, model changes must be additive: new attributes with a default value or
 ///   optional, never renamed or removed. The CloudKit schema goes to Production in the
 ///   CloudKit Console before a build that changes it ships.
@@ -87,5 +90,48 @@ enum CloudSync {
         case .failed(let error):
             "Não deu para abrir com o iCloud, então os dados abriram só deste Mac. O app tenta de novo na próxima vez. (\(error))"
         }
+    }
+}
+
+import CoreData
+
+extension CloudSync {
+    /// Launch argument of the one-time setup: `-initialize-cloudkit-schema`.
+    static let initializeSchemaArgument = "-initialize-cloudkit-schema"
+
+    /// One-time setup, by the developer: creates the CloudKit schema of the current models in
+    /// the Development environment, through a throwaway store (Marina's store is never opened).
+    /// Run a Release build signed for development with `-initialize-cloudkit-schema`, then use
+    /// "Deploy Schema Changes" in the CloudKit Console to send it to Production.
+    static func initializeSchema() throws {
+        guard let model = NSManagedObjectModel.makeManagedObjectModel(for: CurrentSchema.models) else {
+            throw SchemaError.noModel
+        }
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "CloudKitSchema-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let description = NSPersistentStoreDescription(url: folder.appending(path: "Schema.store"))
+        description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(containerIdentifier: containerID)
+        description.shouldAddStoreAsynchronously = false
+        let container = NSPersistentCloudKitContainer(name: "OndeAnotarSchema", managedObjectModel: model)
+        container.persistentStoreDescriptions = [description]
+        let result = LoadResult()
+        container.loadPersistentStores { _, error in result.error = error }
+        // Close the throwaway store before its folder is deleted (defers run in reverse order).
+        defer {
+            for store in container.persistentStoreCoordinator.persistentStores {
+                try? container.persistentStoreCoordinator.remove(store)
+            }
+        }
+        if let error = result.error { throw error }
+        try container.initializeCloudKitSchema(options: [])
+    }
+
+    enum SchemaError: Error { case noModel }
+
+    private final class LoadResult: @unchecked Sendable {
+        var error: Error?
     }
 }

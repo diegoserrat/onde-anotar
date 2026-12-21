@@ -7,6 +7,17 @@ struct OndeAnotarApp: App {
     private let container: ModelContainer
 
     init() {
+        // One-time iCloud setup by the developer (see CloudSync.initializeSchema): touches no data.
+        if CommandLine.arguments.contains(CloudSync.initializeSchemaArgument) {
+            do {
+                try CloudSync.initializeSchema()
+                print("CloudKit schema: OK")
+                exit(0)
+            } catch {
+                print("CloudKit schema: ERROR \(error)")
+                exit(1)
+            }
+        }
         BrandFonts.register()
         // The saved light/dark choice is in place before the first window draws.
         AppAppearance.stored().apply()

@@ -220,6 +220,14 @@ def preflight() -> list:
                             "Elas ficam só em OndeAnotar-iCloud.entitlements (Release).")
     except OSError:
         problems.append(f"{DEBUG_ENTITLEMENTS.name} não encontrado.")
+    try:
+        project = (ROOT / PROJECT / "project.pbxproj").read_text()
+        linked = re.findall(r'OTHER_LDFLAGS = \([^)]*"-framework",\s*CloudKit,', project)
+        if len(linked) < 2:
+            problems.append("O app precisa ligar o CloudKit (OTHER_LDFLAGS -framework CloudKit, Debug e Release): "
+                            "sem isso o isolamento do macOS bloqueia o iCloud.")
+    except OSError:
+        problems.append(f"{PROJECT} não encontrado.")
     output = io.StringIO()
     tests = unittest.defaultTestLoader.discover(str(ROOT / "scripts" / "tests"), top_level_dir=str(ROOT / "scripts" / "tests"))
     if not unittest.TextTestRunner(stream=output, verbosity=0).run(tests).wasSuccessful():

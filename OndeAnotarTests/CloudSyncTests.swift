@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import Testing
 @testable import OndeAnotar
@@ -60,4 +61,18 @@ struct CloudSyncTests {
         #expect(try Data(contentsOf: copy.appending(path: "OndeAnotarStore.store")) == Data("db".utf8))
         #expect(try StoreBackups.backUp(stores: [folder.appending(path: "missing.store")], label: "x", into: copies) == nil)
     }
+
+    @Test("The models follow iCloud's rules: no unique attributes, optional relationships with inverses")
+    func modelsFollowCloudKitRules() throws {
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: CurrentSchema.models))
+        for entity in model.entities {
+            #expect(entity.uniquenessConstraints.isEmpty, "\(entity.name ?? "?") has a unique attribute")
+            for (name, relationship) in entity.relationshipsByName {
+                #expect(relationship.inverseRelationship != nil, "\(entity.name ?? "?").\(name) has no inverse")
+                #expect(relationship.isOptional, "\(entity.name ?? "?").\(name) is not optional")
+                #expect(relationship.deleteRule != .denyDeleteRule, "\(entity.name ?? "?").\(name) denies deletion")
+            }
+        }
+    }
 }
+
