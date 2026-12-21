@@ -44,12 +44,12 @@ OndeAnotarTests/                  testes de unidade (Swift Testing)
 OndeAnotarUITests/                testes de ponta a ponta (XCUITest): clientes, paquerinhas, aparência
 .githooks/                        pre-push que roda a regressão antes de enviar ao GitHub
 brand/                            ícone em SVG (opção B, espiral e lápis) e PNG 1024
-scripts/                          regression.sh, release.sh, render-icon.swift, ExportOptions.plist
+scripts/                          regression.py (+ tests/), release.sh, render-icon.swift, ExportOptions.plist
 .claude/agents/                   agentes: ci-cd, test-engineer, e2e-regression-tester, ui-ux-reviewer, swift-best-practices
 .github/workflows/ci.yml          build e testes a cada push
 ```
 
-**Testes de regressão:** `scripts/regression.sh` roda todos os testes de unidade e de ponta a ponta. Durante a execução o app abre sozinho algumas vezes; não use o mouse nem o teclado. Os testes rodam **só na hora do push** (o commit não roda testes), e nada é enviado ao GitHub enquanto algum teste falhar:
+**Testes de regressão:** `scripts/regression.py` roda e valida todos os testes de unidade e de ponta a ponta: mostra o resultado por tela, o motivo de cada falha e reprova também se algum teste for pulado ou se houver menos testes que na última vez que passou. `--only Alertas` roda só um grupo (`--list` mostra os grupos); o CI do GitHub usa o mesmo script com `--ci`. Durante a execução o app abre sozinho algumas vezes; não use o mouse nem o teclado. Os testes rodam **só na hora do push** (o commit não roda testes), e nada é enviado ao GitHub enquanto algum teste falhar:
 
 - o hook `.githooks/pre-push` roda a regressão antes de cada push. Depois de clonar o repositório, ative-o com `git config core.hooksPath .githooks`;
 - os testes rodam uma vez por versão do código: se o código não mudou desde a última aprovação, o push e o envio ao TestFlight não repetem a regressão;

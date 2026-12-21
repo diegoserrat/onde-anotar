@@ -1,4 +1,4 @@
 #!/bin/zsh
 # Blocks the push unless every unit and E2E test passes. Skipped when the code was
 # already validated, as after a commit that ran the suite.
-exec scripts/regression.sh --if-needed
+exec /usr/bin/env python3 scripts/regression.py --if-needed

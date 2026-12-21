@@ -4,7 +4,7 @@ macOS app (SwiftUI + SwiftData, Swift 6, macOS 14+) that Marina, a financial pla
 
 ## Regression gate
 
-- `scripts/regression.sh` runs every unit test (`OndeAnotarTests`) and every E2E test (`OndeAnotarUITests`).
+- `scripts/regression.py` (Python 3.9+, standard library only) runs every unit test (`OndeAnotarTests`) and every E2E test (`OndeAnotarUITests`) and validates the run: no failure, no skipped test, both bundles ran, and no fewer tests than the last pass (fewer only with the user's OK, `--allow-fewer`). The push hook, `scripts/release.sh` and the GitHub CI (`--ci`) all use it. `--only <group>` runs part of it while fixing (never recorded as a pass); `--list` shows the groups. Its own tests are in `scripts/tests` and run first.
 - The user's rule (changed on 20/12/2026): **run the suite only when the user has authorized a push, right before pushing. Never run it on commit.** Commits do not run tests. Nothing is pushed unless the suite passes; `.githooks/pre-push` enforces it.
 - The suite runs once per version of the code: a pass records the tested tree, and the push (and `scripts/release.sh`, which uploads to TestFlight) skip it when the code is unchanged since then (`--if-needed`). Never bypass the gate with `--no-verify` or by skipping or weakening tests unless the user explicitly says so.
 - Every new feature or bug fix adds at least one regression test: a unit test for logic, an E2E test for anything done on screen. See `.claude/agents/e2e-regression-tester.md` for how the E2E tests work.

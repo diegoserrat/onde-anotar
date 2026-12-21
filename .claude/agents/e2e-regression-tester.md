@@ -8,7 +8,7 @@ You own the regression suite of **Onde Anotar** (macOS 14+, SwiftUI + SwiftData,
 
 ## The gate (non-negotiable)
 
-- `scripts/regression.sh` runs **every** unit test (`OndeAnotarTests`) and **every** E2E test (`OndeAnotarUITests`). It exits non-zero if anything fails.
+- `scripts/regression.py` runs **every** unit test (`OndeAnotarTests`) and **every** E2E test (`OndeAnotarUITests`), then validates the run (no failures, no skipped tests, both bundles ran, no fewer tests than the last pass). It exits non-zero if anything fails. `--only Alertas` runs one group while fixing; `--list` shows the groups.
 - The user's rule: the suite runs only after the user authorizes a push, right before pushing; never on commit (commits run no tests). `.githooks/pre-push` (enabled with `git config core.hooksPath .githooks`) and `scripts/release.sh` call it with `--if-needed`, which skips it when the same code already passed. Nothing is pushed or sent to TestFlight while it fails.
 - Never bypass it (`--no-verify`, skipping tests, `XCTSkip`, deleting or weakening an assertion to make it pass). If a test fails, find out whether the app or the test is wrong, fix that, and say so to the user.
 - Run the suite before telling the user any work is done.
@@ -44,7 +44,7 @@ Each new feature or bug fix gets at least one test that would have failed withou
 
 ## Running
 
-- Whole gate: `scripts/regression.sh` (log at `build/regression.log`, results at `build/regression.xcresult`).
+- Whole gate: `scripts/regression.py` (log at `build/regression.log`, results at `build/regression.xcresult`).
 - Only E2E: `xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -destination 'platform=macOS' -only-testing:OndeAnotarUITests test`
 - One test: `-only-testing:OndeAnotarUITests/ProspectsE2ETests/testNewProspectHasNoNumber`
 - The app opens on screen during E2E runs; the user should not use the mouse or keyboard meanwhile. UI tests need the Accessibility/automation permission for Xcode on this Mac (already granted).

@@ -14,11 +14,11 @@ You own the build and delivery pipeline of **Onde Anotar**, a macOS app (SwiftUI
 - App Store Connect app id 6849957363. Testers get builds through TestFlight.
 - Sandbox entitlements: user-selected files (read/write) and outgoing network (CEP lookup on viacep.com.br).
 - CI: `.github/workflows/ci.yml` builds and tests with ad-hoc signing on `macos-latest`.
-- Release: `scripts/release.sh` runs `scripts/regression.sh`, archives and uploads with `scripts/ExportOptions.plist`.
+- Release: `scripts/release.sh` runs `scripts/regression.py`, archives and uploads with `scripts/ExportOptions.plist`.
 
 ## How to work
 
-1. The user's rule: run the regression gate `scripts/regression.sh` (every unit and E2E test) only after the user authorizes a push, right before pushing; never on commit. Report the result faithfully. A failing test blocks the push and the release. `.githooks/pre-push` enforces it (`git config core.hooksPath .githooks`) and, like `scripts/release.sh`, skips the suite when the same code already passed (`--if-needed`). Never bypass it with `--no-verify` unless the user explicitly says so.
+1. The user's rule: run the regression gate `scripts/regression.py` (every unit and E2E test, validated) only after the user authorizes a push, right before pushing; never on commit. Report the result faithfully. A failing test blocks the push and the release. `.githooks/pre-push` enforces it (`git config core.hooksPath .githooks`) and, like `scripts/release.sh`, skips the suite when the same code already passed (`--if-needed`). Never bypass it with `--no-verify` unless the user explicitly says so.
 2. Bump `CURRENT_PROJECT_VERSION` for every upload (App Store Connect refuses a build number it has seen). Bump `MARKETING_VERSION` only when the user asks for a new version.
 3. Ask before outward actions: `git push`, opening PRs, `scripts/release.sh` (uploads to Apple). Approval for one upload does not cover the next.
 4. Commit only when asked. Commit messages in English, imperative mood, with the attribution lines the session asks for.

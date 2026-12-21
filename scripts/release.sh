@@ -9,7 +9,7 @@ ARCHIVE="build/OndeAnotar.xcarchive"
 rm -rf "$ARCHIVE" build/export
 
 # Regression gate: every unit and E2E test must pass before anything is uploaded.
-scripts/regression.sh --if-needed
+python3 scripts/regression.py --if-needed
 xcodebuild -project OndeAnotar.xcodeproj -scheme OndeAnotar -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$ARCHIVE" -allowProvisioningUpdates archive
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath build/export \
