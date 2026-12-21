@@ -208,6 +208,12 @@ def validate(suites: list, xcodebuild_status: int, full_run: bool, previous: Opt
     return problems
 
 
+def cloudkit_links(project: str) -> int:
+    """How many build configurations link CloudKit.framework (OTHER_LDFLAGS = (... "-framework", CloudKit, ...);)."""
+    flags = re.findall(r"OTHER_LDFLAGS = \((.*?)\);", project, re.S)
+    return sum(1 for f in flags if re.search(r'"-framework",\s*CloudKit,', f))
+
+
 def preflight() -> list:
     """Checks that need no build."""
     problems = []
@@ -222,8 +228,7 @@ def preflight() -> list:
         problems.append(f"{DEBUG_ENTITLEMENTS.name} não encontrado.")
     try:
         project = (ROOT / PROJECT / "project.pbxproj").read_text()
-        linked = re.findall(r'OTHER_LDFLAGS = \([^)]*"-framework",\s*CloudKit,', project)
-        if len(linked) < 2:
+        if cloudkit_links(project) < 2:
             problems.append("O app precisa ligar o CloudKit (OTHER_LDFLAGS -framework CloudKit, Debug e Release): "
                             "sem isso o isolamento do macOS bloqueia o iCloud.")
     except OSError:

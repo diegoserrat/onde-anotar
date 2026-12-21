@@ -117,6 +117,13 @@ class RecordAndSelectionTests(unittest.TestCase):
         identifiers = {identifier for _, identifier, _ in regression.catalog()}
         self.assertTrue({"AlertsE2ETests", "ClientsE2ETests", "DataSafetyTests", "CloudSyncTests"} <= identifiers)
 
+    def test_cloudkit_link_is_found_in_the_project(self):
+        flags = 'OTHER_LDFLAGS = (\n\t"$(inherited)",\n\t"-framework",\n\tCloudKit,\n);'
+        self.assertEqual(regression.cloudkit_links(flags + "\n" + flags), 2)
+        self.assertEqual(regression.cloudkit_links('OTHER_LDFLAGS = (\n\t"$(inherited)",\n);'), 0)
+        project = (regression.ROOT / regression.PROJECT / "project.pbxproj").read_text()
+        self.assertEqual(regression.cloudkit_links(project), 2)
+
     def test_durations(self):
         self.assertEqual(regression.duration(0.2), "<1s")
         self.assertEqual(regression.duration(9.6), "10s")
