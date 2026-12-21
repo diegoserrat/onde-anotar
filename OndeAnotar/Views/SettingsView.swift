@@ -123,12 +123,6 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Endereço pelo CEP") {
-                Text("Ao digitar um CEP no cadastro, o app consulta o serviço gratuito ViaCEP. Só os números do CEP saem do Mac.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
             #if DEBUG
             Section("Desenvolvimento") {
                 Button("Inserir clientes de exemplo") { SampleData.insert(into: context) }

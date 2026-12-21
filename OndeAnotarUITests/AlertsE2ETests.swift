@@ -31,6 +31,7 @@ final class AlertsE2ETests: XCTestCase {
         XCTAssertFalse(app.anyElement(containing: "Planilhas (CSV)").exists, "Planilhas saiu dos Ajustes")
         XCTAssertFalse(app.anyElement(containing: "Numeração de clientes").exists, "Numeração saiu dos Ajustes")
         XCTAssertFalse(app.anyElement(containing: "Cópias automáticas").exists, "Cópias automáticas saiu dos Ajustes")
+        XCTAssertFalse(app.anyElement(containing: "Endereço pelo CEP").exists, "Endereço pelo CEP saiu dos Ajustes")
 
         app.choose("1 mês antes", in: "settings.birthdayLead")
         app.openSection("sidebar.birthdays")
