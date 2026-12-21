@@ -53,8 +53,8 @@ final class ProspectsE2ETests: XCTestCase {
         app.element("sheet.primary").click()
 
         app.clientHeader(contains: "Paquerinha", "Paquerinha Regressão")
-        XCTAssertTrue(app.element("prospect.responsible").waitForExistence(timeout: E2E.timeout))
-        XCTAssertTrue(app.element("prospect.responsible").label.contains("Ana e Pedro Lima"))
+        XCTAssertTrue(app.element("prospect.responsible").waitForLabel(containing: "Nº 30 · Ana e Pedro Lima"),
+                      "A ficha deveria mostrar o cliente responsável")
         // The new prospect opens inside Paquerinhas; go through Clientes to get back to the list.
         app.openSection("sidebar.clients")
         app.openSection("sidebar.prospects")

@@ -115,6 +115,7 @@ struct ClientDetailView: View {
             }
             .font(.callout)
             .accessibilityElement(children: .combine)
+            .accessibilityLabel("Cliente responsável: \(responsible.reference)")
             .accessibilityIdentifier("prospect.responsible")
         } else {
             HStack(spacing: 10) {

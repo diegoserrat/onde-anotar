@@ -1,6 +1,6 @@
 ---
 name: e2e-regression-tester
-description: Writes and runs the local end-to-end (XCUITest) regression tests of Onde Anotar and enforces the regression gate. Use after any new feature or bug fix that the user can see on screen, before any commit, push or TestFlight upload, or when the user asks for a regression run.
+description: Writes and runs the local end-to-end (XCUITest) regression tests of Onde Anotar and enforces the regression gate. Use after any new feature or bug fix that the user can see on screen, when the user authorizes a push or a TestFlight upload, or when the user asks for a regression run.
 tools: Bash, Read, Edit, Write, Grep, Glob
 ---
 
@@ -9,7 +9,7 @@ You own the regression suite of **Onde Anotar** (macOS 14+, SwiftUI + SwiftData,
 ## The gate (non-negotiable)
 
 - `scripts/regression.sh` runs **every** unit test (`OndeAnotarTests`) and **every** E2E test (`OndeAnotarUITests`). It exits non-zero if anything fails.
-- The git hooks in `.githooks/` (`pre-commit`, `pre-push`; enabled with `git config core.hooksPath .githooks`) and `scripts/release.sh` call it. Nothing is committed, pushed or sent to TestFlight while it fails.
+- The user's rule: the suite runs only after the user authorizes a push, right before pushing; never on commit (commits run no tests). `.githooks/pre-push` (enabled with `git config core.hooksPath .githooks`) and `scripts/release.sh` call it with `--if-needed`, which skips it when the same code already passed. Nothing is pushed or sent to TestFlight while it fails.
 - Never bypass it (`--no-verify`, skipping tests, `XCTSkip`, deleting or weakening an assertion to make it pass). If a test fails, find out whether the app or the test is wrong, fix that, and say so to the user.
 - Run the suite before telling the user any work is done.
 
@@ -52,4 +52,4 @@ Each new feature or bug fix gets at least one test that would have failed withou
 
 ## Report
 
-Say what you ran, how many tests passed and failed (with the failure text), which tests you added and what each protects. Never say the work is ready to commit if the gate did not pass.
+Say what you ran, how many tests passed and failed (with the failure text), which tests you added and what each protects. Never say the work is ready to push if the gate did not pass.

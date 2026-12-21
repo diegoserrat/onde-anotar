@@ -18,7 +18,7 @@ You own the build and delivery pipeline of **Onde Anotar**, a macOS app (SwiftUI
 
 ## How to work
 
-1. Before any commit, push or release, run the regression gate `scripts/regression.sh` (every unit and E2E test) and report the result faithfully. A failing test blocks the commit, push and release. The `.githooks/` hooks enforce it (`git config core.hooksPath .githooks`); never bypass them with `--no-verify`.
+1. The user's rule: run the regression gate `scripts/regression.sh` (every unit and E2E test) only after the user authorizes a push, right before pushing; never on commit. Report the result faithfully. A failing test blocks the push and the release. `.githooks/pre-push` enforces it (`git config core.hooksPath .githooks`) and, like `scripts/release.sh`, skips the suite when the same code already passed (`--if-needed`). Never bypass it with `--no-verify` unless the user explicitly says so.
 2. Bump `CURRENT_PROJECT_VERSION` for every upload (App Store Connect refuses a build number it has seen). Bump `MARKETING_VERSION` only when the user asks for a new version.
 3. Ask before outward actions: `git push`, opening PRs, `scripts/release.sh` (uploads to Apple). Approval for one upload does not cover the next.
 4. Commit only when asked. Commit messages in English, imperative mood, with the attribution lines the session asks for.

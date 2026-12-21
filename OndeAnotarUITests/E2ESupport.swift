@@ -13,6 +13,7 @@ import XCTest
 /// clients 31 Fernanda Castro, 30 Ana e Pedro Lima, 29 Carla Mendes,
 /// 27 Juliana Rocha and 26 Rafael Souza (the last two are past their contact interval);
 /// prospects Beatriz Nogueira (due), Thiago e Lara Pires and Marcos Vieira.
+/// Fernanda Castro's birthday is in 3 days (inside the default 1-week alert).
 enum E2E {
     static let timeout: TimeInterval = 8
 
@@ -133,6 +134,12 @@ extension XCUIElement {
 
     /// Waits until the element's value becomes `expected`.
     @discardableResult
+    /// Waits until the element's label contains `text` (labels can arrive a moment after the element).
+    func waitForLabel(containing text: String, timeout: TimeInterval = E2E.timeout) -> Bool {
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: self)
+        return XCTWaiter().wait(for: [match], timeout: timeout) == .completed
+    }
+
     func waitForValue(_ expected: String, timeout: TimeInterval = E2E.timeout) -> Bool {
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: self)
         return XCTWaiter().wait(for: [match], timeout: timeout) == .completed

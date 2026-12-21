@@ -1,3 +1,0 @@
-#!/bin/zsh
-# Blocks the commit unless every unit and E2E test passes.
-exec scripts/regression.sh
