@@ -24,7 +24,7 @@ The user's rule: no new version may lose any data. Data lives in the SwiftData s
 - `CloudSync`: off by default, chosen in Ajustes, applied when the app opens; the store is copied before it is first opened with iCloud, and a failure opens the same store locally.
 - Release signs with `OndeAnotar-iCloud.entitlements` from build 6 (build 5 shipped without iCloud). Debug, tests and CI (ad-hoc signed) must never carry those entitlements, or the app won't launch.
 - The app links CloudKit.framework itself (`OTHER_LDFLAGS`): the App Sandbox only lets a binary that loads CloudKit reach `com.apple.cloudd`; SwiftData alone is not enough. `scripts/regression.py` checks both.
-- CloudKit schema: created in Development on 21/12/2026 with `-initialize-cloudkit-schema` (throwaway store, see `CloudSync.initializeSchema`); it must be deployed to Production in the CloudKit Console before a build that uses it reaches TestFlight. Run it again after any (additive) model change.
+- CloudKit schema: created in Development and deployed to Production on 21/12/2026 (build 6 is the first with iCloud), with `-initialize-cloudkit-schema` (throwaway store, see `CloudSync.initializeSchema`). After any (additive) model change, run it again and deploy to Production in the CloudKit Console before that build reaches TestFlight.
 - Once iCloud ships, model changes are additive only, and the CloudKit schema is deployed to Production before the build ships.
 - Archiving with iCloud needs this Mac registered as a device in team J9L37XX4RB (see README).
 
