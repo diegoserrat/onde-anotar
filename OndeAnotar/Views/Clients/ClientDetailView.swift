@@ -336,18 +336,24 @@ private struct ClientDataSection: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("client.dataToggle")
         }
         .padding(16)
         .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cardBorder))
     }
 
+    @ViewBuilder
     private func field(_ title: String, _ value: String, id: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let content = VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value.trimmed.isEmpty ? "—" : value)
-                .textSelection(.enabled)
-                .accessibilityIdentifier(id ?? "")
+            Text(value.trimmed.isEmpty ? "—" : value).textSelection(.enabled)
+        }
+        if let id {
+            // Title and value read as one element, which tests find by `id`.
+            content.accessibilityElement(children: .combine).accessibilityIdentifier(id)
+        } else {
+            content
         }
     }
 }

@@ -56,6 +56,7 @@ final class ProspectsE2ETests: XCTestCase {
         app.clientHeader(contains: "Paquerinha", "Paquerinha Regressão")
         XCTAssertTrue(app.element("prospect.responsible").waitForLabel(containing: "Nº 30 · Ana e Pedro Lima"),
                       "A ficha deveria mostrar o cliente responsável")
+        app.element("client.dataToggle").click()
         XCTAssertTrue(app.element("client.originValue").waitForText(containing: "Indicação · Nº 30 · Ana e Pedro Lima"),
                       "De onde veio deveria ser a indicação do cliente responsável")
         // The new prospect opens inside Paquerinhas; go through Clientes to get back to the list.
