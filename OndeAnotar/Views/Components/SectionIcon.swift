@@ -9,6 +9,30 @@ enum SectionIconKind {
     case clients, prospects, birthdays, gifts
 }
 
+/// A section icon inside a page: plays once when it appears and again when the mouse passes over.
+struct AnimatedSectionIcon: View {
+    let kind: SectionIconKind
+    var size: CGFloat = 18
+    @State private var trigger = 0
+
+    var body: some View {
+        SectionIcon(kind: kind, size: size, trigger: trigger)
+            .onAppear { trigger += 1 }
+            .onHover { if $0 { trigger += 1 } }
+    }
+}
+
+extension ContentUnavailableView where Label == SwiftUI.Label<Text, AnimatedSectionIcon>, Description == Text, Actions == EmptyView {
+    /// Empty page with the section's own icon instead of an SF Symbol.
+    init(_ title: String, section: SectionIconKind, description: Text) {
+        self.init {
+            SwiftUI.Label { Text(title) } icon: { AnimatedSectionIcon(kind: section, size: 48) }
+        } description: {
+            description
+        }
+    }
+}
+
 struct SectionIcon: View {
     let kind: SectionIconKind
     var size: CGFloat = 18

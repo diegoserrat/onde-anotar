@@ -124,7 +124,7 @@ struct ClientDraft {
         client.city = city.trimmed
         client.stateCode = stateCode
         client.notes = notes
-        client.origin = ClientOrigins.canonical(origin, among: origins)
+        client.origin = ClientOrigins.toSave(origin, stage: stage, among: origins)
         // The link stays after a prospect becomes a client, as a record of who was responsible.
         if stage == .prospect || responsibleClient != nil { client.responsibleClient = responsibleClient }
         client.spreadsheetURL = SpreadsheetLink.normalized(spreadsheetURL)

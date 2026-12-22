@@ -140,6 +140,13 @@ extension XCUIElement {
         return XCTWaiter().wait(for: [match], timeout: timeout) == .completed
     }
 
+    /// Static texts on macOS carry their text in `value`, other elements in `label`.
+    func waitForText(containing text: String, timeout: TimeInterval = E2E.timeout) -> Bool {
+        let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)
+        let match = XCTNSPredicateExpectation(predicate: predicate, object: self)
+        return XCTWaiter().wait(for: [match], timeout: timeout) == .completed
+    }
+
     func waitForValue(_ expected: String, timeout: TimeInterval = E2E.timeout) -> Bool {
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: self)
         return XCTWaiter().wait(for: [match], timeout: timeout) == .completed

@@ -110,16 +110,20 @@ struct ClientFormView: View {
                 ForEach(ClientKind.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            if isProspect { responsiblePicker }
-            LabeledContent("De onde veio") {
-                SuggestionField(text: $draft.origin, suggestions: origins,
-                                placeholder: "Ex.: Indicação, Instagram", identifier: "client.origin")
+            if isProspect {
+                responsiblePicker
+            } else {
+                // A prospect's origin is always a referral by its responsible client.
+                LabeledContent("De onde veio") {
+                    SuggestionField(text: $draft.origin, suggestions: origins,
+                                    placeholder: "Ex.: Indicação, Instagram", identifier: "client.origin")
+                }
             }
         } header: {
             Text("Identificação")
         } footer: {
             Text(isProspect
-                 ? "Paquerinha ainda não é cliente, por isso não recebe número. Ele vem quando ela fechar. Toda paquerinha fica com um cliente responsável."
+                 ? "Paquerinha ainda não é cliente, por isso não recebe número. Ele vem quando ela fechar. Toda paquerinha fica com um cliente responsável e entra como indicação dele."
                  : "Em \u{201C}De onde veio\u{201D}, escolha da lista para não escrever a mesma origem de jeitos diferentes.")
                 .foregroundStyle(.secondary)
         }

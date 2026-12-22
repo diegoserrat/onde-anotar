@@ -16,7 +16,7 @@ struct GiftsView: View {
             if gifts.isEmpty {
                 ContentUnavailableView(
                     "Nenhum presente enviado",
-                    systemImage: "gift",
+                    section: .gifts,
                     description: Text("Registre um presente no arquivo do cliente ou pela tela de aniversários.")
                 )
             } else {

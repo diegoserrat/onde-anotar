@@ -28,6 +28,16 @@ final class AlertsE2ETests: XCTestCase {
         XCTAssertTrue(app.element("settings.birthdayLead").waitForExistence(timeout: E2E.timeout),
                       "A página de Ajustes deveria abrir na janela principal")
         XCTAssertEqual(app.windows.count, 1, "Ajustes é uma página da janela, não uma janela nova")
+        let page = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        page.name = "Ajustes"
+        page.lifetime = .keepAlways
+        add(page)
+        // Cards like the other pages; their titles are headings.
+        for card in ["Alertas", "Aparência", "iCloud", "Backup"] {
+            let title = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@ OR value == %@", card, card)).firstMatch
+            XCTAssertTrue(title.exists, "Ajustes deveria ter o cartão \(card)")
+        }
         XCTAssertFalse(app.anyElement(containing: "Planilhas (CSV)").exists, "Planilhas saiu dos Ajustes")
         XCTAssertFalse(app.anyElement(containing: "Numeração de clientes").exists, "Numeração saiu dos Ajustes")
         XCTAssertFalse(app.anyElement(containing: "Cópias automáticas").exists, "Cópias automáticas saiu dos Ajustes")

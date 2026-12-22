@@ -4,6 +4,19 @@ import SwiftData
 /// "De onde veio": where clients and prospects came from. The form suggests the values
 /// already used and saving reuses their spelling, so one origin is never written two ways.
 enum ClientOrigins {
+    /// A prospect always comes through its responsible client, so its origin is this one.
+    static let referral = "Indicação"
+
+    static func isReferral(_ text: String) -> Bool { text.comparableKey == referral.comparableKey }
+
+    /// What a saved record keeps: the text typed for a client; for a prospect, a referral
+    /// (an origin it already had, from before this rule, is kept).
+    static func toSave(_ text: String, stage: ClientStage, among existing: [String]) -> String {
+        let typed = canonical(text, among: existing)
+        guard stage == .prospect, typed.isEmpty else { return typed }
+        return canonical(referral, among: existing)
+    }
+
     /// Every origin in use, without repeats, in alphabetical order.
     static func all(in context: ModelContext) -> [String] {
         let clients = (try? context.fetch(FetchDescriptor<Client>())) ?? []

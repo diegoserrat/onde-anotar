@@ -119,7 +119,7 @@ struct NameCell: View {
         HStack(spacing: 8) {
             Group {
                 if client.isProspect {
-                    Image(systemName: "sparkles").accessibilityHidden(true)
+                    SectionIcon(kind: .prospects, size: 16)
                 } else {
                     Text(verbatim: "\(client.number)").font(.brand(14))
                 }

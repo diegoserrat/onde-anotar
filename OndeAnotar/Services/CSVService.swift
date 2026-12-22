@@ -243,6 +243,10 @@ enum CSVService {
             let everyone = (try? context.fetch(FetchDescriptor<Client>())) ?? []
             for (client, text) in pendingResponsible {
                 client.responsibleClient = responsible(text, among: everyone.filter { $0.id != client.id })
+                // A prospect comes by referral of its responsible client.
+                if client.isProspect, client.responsibleClient != nil, client.origin.isEmpty {
+                    client.origin = ClientOrigins.canonical(ClientOrigins.referral, among: origins)
+                }
             }
         }
         result.prospectsWithoutResponsible = importedProspects.filter(\.needsResponsibleClient).count

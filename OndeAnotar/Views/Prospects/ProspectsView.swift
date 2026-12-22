@@ -54,7 +54,7 @@ struct ProspectsView: View {
         Group {
             if prospects.isEmpty {
                 ContentUnavailableView {
-                    Label("Nenhuma paquerinha ainda", systemImage: "sparkles")
+                    Label { Text("Nenhuma paquerinha ainda") } icon: { AnimatedSectionIcon(kind: .prospects, size: 48) }
                 } description: {
                     Text("Paquerinha é quem ainda não fechou, mas está a caminho. Cadastre para o app lembrar de falar com ela.")
                 } actions: {

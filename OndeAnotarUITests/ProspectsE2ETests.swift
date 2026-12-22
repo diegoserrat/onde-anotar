@@ -46,6 +46,7 @@ final class ProspectsE2ETests: XCTestCase {
 
         XCTAssertTrue(app.element("client.name").waitForExistence(timeout: E2E.timeout))
         XCTAssertFalse(app.element("client.number").exists, "Paquerinha não deveria ter número")
+        XCTAssertFalse(app.element("client.origin").exists, "De onde veio é só do cliente: a paquerinha é indicação")
         app.fill("Paquerinha Regressão", into: "client.name")
         XCTAssertFalse(app.element("sheet.primary").isEnabled, "Paquerinha sem cliente responsável não pode ser cadastrada")
         app.choose("Nº 30 · Ana e Pedro Lima", in: "client.responsible")
@@ -55,6 +56,8 @@ final class ProspectsE2ETests: XCTestCase {
         app.clientHeader(contains: "Paquerinha", "Paquerinha Regressão")
         XCTAssertTrue(app.element("prospect.responsible").waitForLabel(containing: "Nº 30 · Ana e Pedro Lima"),
                       "A ficha deveria mostrar o cliente responsável")
+        XCTAssertTrue(app.element("client.originValue").waitForText(containing: "Indicação · Nº 30 · Ana e Pedro Lima"),
+                      "De onde veio deveria ser a indicação do cliente responsável")
         // The new prospect opens inside Paquerinhas; go through Clientes to get back to the list.
         app.openSection("sidebar.clients")
         app.openSection("sidebar.prospects")

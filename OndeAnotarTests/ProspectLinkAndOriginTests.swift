@@ -165,6 +165,41 @@ struct ProspectLinkAndOriginTests {
         #expect(prospect.responsibleClient?.name == "Ana")
     }
 
+    @Test func prospectOriginIsAReferralByItsResponsibleClient() throws {
+        let container = try Persistence.makeInMemoryContainer()
+        let context = container.mainContext
+        let carla = Client(number: 29, name: "Carla Mendes")
+        context.insert(carla)
+        carla.origin = "Instagram"
+
+        var draft = ClientDraft()
+        draft.stage = .prospect
+        draft.name = "Bia"
+        draft.responsibleClient = carla
+        let prospect = Client()
+        context.insert(prospect)
+        draft.apply(to: prospect, in: context, origins: ["indicacao", "Instagram"])
+        #expect(prospect.origin == "indicacao", "Reusa a grafia que já existe")
+        #expect(prospect.cameByReferral)
+        #expect(prospect.originDescription == "Indicação · Nº 29 · Carla Mendes")
+
+        // A client keeps what was typed, and an empty origin stays empty.
+        #expect(ClientOrigins.toSave("", stage: .client, among: []) == "")
+        #expect(ClientOrigins.toSave(" instagram ", stage: .client, among: ["Instagram"]) == "Instagram")
+        // A prospect saved before this rule keeps its origin.
+        #expect(ClientOrigins.toSave("Instagram", stage: .prospect, among: []) == "Instagram")
+        #expect(ClientOrigins.toSave("", stage: .prospect, among: []) == "Indicação")
+
+        // Once converted, the file still says who referred, unless another origin was written.
+        prospect.stage = .client
+        prospect.number = 31
+        #expect(prospect.originDescription == "Indicação · Nº 29 · Carla Mendes")
+        prospect.origin = "Site"
+        #expect(!prospect.cameByReferral)
+        #expect(prospect.originDescription == "Site")
+        #expect(carla.originDescription == "Instagram")
+    }
+
     @Test func csvLinksResponsibleByNumberOrNameAndTidiesOrigin() throws {
         let container = try Persistence.makeInMemoryContainer()
         let context = container.mainContext
@@ -190,6 +225,7 @@ struct ProspectLinkAndOriginTests {
         #expect(try client("Bia").origin == "Indicação")
         #expect(try client("Caio").responsibleClient?.name == "Júlia")
         #expect(try client("Duda").responsibleClient?.id == ana.id)
+        #expect(try client("Duda").origin == "Indicação", "Paquerinha com responsável vem por indicação dele")
         #expect(try client("Eva").needsResponsibleClient)
         #expect(try client("Eva").origin == "Instagram")
     }

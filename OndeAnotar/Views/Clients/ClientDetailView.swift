@@ -80,7 +80,7 @@ struct ClientDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 if client.isProspect {
-                    Label("Paquerinha", systemImage: "sparkles")
+                    Label { Text("Paquerinha") } icon: { AnimatedSectionIcon(kind: .prospects, size: 24) }
                         .font(.brand(22))
                         .foregroundStyle(Color.brand)
                 } else {
@@ -149,7 +149,7 @@ struct ClientDetailView: View {
                             if prospect.id != list.first?.id { Divider() }
                             NavigationLink(value: prospect.id) {
                                 HStack {
-                                    Image(systemName: "sparkles").foregroundStyle(Color.brand)
+                                    SectionIcon(kind: .prospects, size: 16)
                                     Text(prospect.name)
                                     Spacer()
                                     DisclosureIndicator()
@@ -296,8 +296,8 @@ private struct ClientDataSection: View {
                         } else {
                             field("Cliente desde", Dates.short(client.convertedAt ?? client.createdAt))
                         }
-                        field("De onde veio", client.origin)
-                        if !client.isProspect, let responsible = client.responsibleClient {
+                        field("De onde veio", client.originDescription, id: "client.originValue")
+                        if !client.isProspect, !client.cameByReferral, let responsible = client.responsibleClient {
                             field("Era paquerinha de", responsible.reference)
                         }
                     }
@@ -342,10 +342,12 @@ private struct ClientDataSection: View {
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cardBorder))
     }
 
-    private func field(_ title: String, _ value: String) -> some View {
+    private func field(_ title: String, _ value: String, id: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value.trimmed.isEmpty ? "—" : value).textSelection(.enabled)
+            Text(value.trimmed.isEmpty ? "—" : value)
+                .textSelection(.enabled)
+                .accessibilityIdentifier(id ?? "")
         }
     }
 }
@@ -574,9 +576,7 @@ private struct GiftRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "gift.fill")
-                .foregroundStyle(Color.emphasis)
-                .accessibilityHidden(true)
+            SectionIcon(kind: .gifts, size: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(gift.title).fontWeight(.medium)
                 Text(details).font(.caption).foregroundStyle(.secondary)

@@ -33,107 +33,26 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                intervalPicker("Paquerinhas: falar a cada", selection: $prospectIntervalDays)
-                    .accessibilityIdentifier("settings.prospectInterval")
-                intervalPicker("Clientes: falar a cada", selection: $clientIntervalDays)
-                Toggle("Avisar aniversários", isOn: $birthdayAlertsEnabled)
-                    .accessibilityIdentifier("settings.birthdayAlerts")
-                if birthdayAlertsEnabled {
-                    Picker("Aniversário: avisar", selection: $birthdayLeadDays) {
-                        ForEach(BirthdayLead.options, id: \.self) { Text(BirthdayLead.title($0)).tag($0) }
-                    }
-                    .accessibilityIdentifier("settings.birthdayLead")
+        ScrollView {
+            VStack(spacing: 18) {
+                alertsCard
+                appearanceCard
+                cloudCard
+                backupCard
+                #if DEBUG
+                Card(title: "Desenvolvimento") { EmptyView() } content: {
+                    Button("Inserir clientes de exemplo") { SampleData.insert(into: context) }
                 }
-                Button("Voltar aos padrões") {
-                    prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
-                    clientIntervalDays = ReminderSettings.defaultClientIntervalDays
-                    birthdayAlertsEnabled = true
-                    birthdayLeadDays = ReminderSettings.defaultBirthdayLeadDays
-                }
-                .buttonStyle(.link)
-            } header: {
-                Label("Alertas", systemImage: "bell")
-            } footer: {
-                Text("Padrões: paquerinhas a cada 1 mês, clientes a cada 1 mês e aniversário 1 semana antes. Passado o prazo desde o último contato, a paquerinha aparece no aviso da tela Paquerinhas e o cliente no filtro \u{201C}Hora de falar\u{201D}; cada um pode ter o seu prazo no cadastro. Os aniversários chegando aparecem no topo da tela Aniversários e no número ao lado dela. O app não manda notificações.")
-                    .foregroundStyle(.secondary)
+                #endif
             }
-
-            Section {
-                Picker("Tema", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Aparência")
-            } footer: {
-                Text("O botão de lua e sol na barra (⇧⌘L) troca na hora. \u{201C}Igual ao Mac\u{201D} volta a seguir o sistema.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                LabeledContent {
-                    Toggle("Guardar no iCloud", isOn: $cloudEnabled)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        // Builds without iCloud: it can't be turned on (only off, if it ever was).
-                        .disabled(!CloudSync.buildSupportsCloud && !cloudEnabled)
-                        .accessibilityIdentifier("settings.icloud")
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Guardar no iCloud")
-                        Button {
-                            isShowingCloudInfo.toggle()
-                        } label: {
-                            Image(systemName: "info.circle")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Vantagens e onde os dados ficam")
-                        .accessibilityLabel("Sobre o iCloud")
-                        .accessibilityIdentifier("settings.icloudInfo")
-                        .popover(isPresented: $isShowingCloudInfo, arrowEdge: .bottom) {
-                            CloudInfoView()
-                        }
-                    }
-                }
-                if case .waitingForRestart = cloudStatus {
-                    LabeledContent("Vale quando o app abrir de novo") {
-                        Button("Fechar o app agora") { NSApp.terminate(nil) }
-                            .accessibilityIdentifier("settings.icloudQuit")
-                    }
-                }
-            } header: {
-                Text("iCloud")
-            } footer: {
-                Text(CloudSync.message(for: cloudStatus))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("settings.icloudStatus")
-            }
-
-            Section {
-                LabeledContent("Arquivo de backup") {
-                    HStack {
-                        Button("Exportar…", action: exportBackup)
-                        Button("Restaurar…") { isImporting = true }
-                    }
-                }
-            } header: {
-                Text("Backup")
-            } footer: {
-                Text("Os dados ficam só neste Mac. Exporte um backup com frequência e guarde numa pasta segura, como o Dropbox.")
-                    .foregroundStyle(.secondary)
-            }
-
-            #if DEBUG
-            Section("Desenvolvimento") {
-                Button("Inserir clientes de exemplo") { SampleData.insert(into: context) }
-            }
-            #endif
+            .padding(24)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
+        .background(Color.appBackground)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { AppearanceToggleButton() }
+        }
         .navigationTitle("Ajustes")
         .navigationSubtitle("Alertas, aparência e dados")
         .accessibilityIdentifier("settings.page")
@@ -150,10 +69,151 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Cards
+
+    private var alertsCard: some View {
+        Card(title: "Alertas") {
+            Button("Voltar aos padrões") {
+                prospectIntervalDays = ReminderSettings.defaultProspectIntervalDays
+                clientIntervalDays = ReminderSettings.defaultClientIntervalDays
+                birthdayAlertsEnabled = true
+                birthdayLeadDays = ReminderSettings.defaultBirthdayLeadDays
+            }
+            .buttonStyle(.link)
+        } content: {
+            VStack(spacing: 0) {
+                row("Paquerinhas: falar a cada", icon: .prospects) {
+                    intervalPicker("Paquerinhas: falar a cada", selection: $prospectIntervalDays)
+                        .accessibilityIdentifier("settings.prospectInterval")
+                }
+                Divider()
+                row("Clientes: falar a cada", icon: .clients) {
+                    intervalPicker("Clientes: falar a cada", selection: $clientIntervalDays)
+                }
+                Divider()
+                row("Avisar aniversários", icon: .birthdays) {
+                    Toggle("Avisar aniversários", isOn: $birthdayAlertsEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityIdentifier("settings.birthdayAlerts")
+                }
+                if birthdayAlertsEnabled {
+                    Divider()
+                    row("Aniversário: avisar", indented: true) {
+                        Picker("Aniversário: avisar", selection: $birthdayLeadDays) {
+                            ForEach(BirthdayLead.options, id: \.self) { Text(BirthdayLead.title($0)).tag($0) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityIdentifier("settings.birthdayLead")
+                    }
+                }
+            }
+            note("Padrões: paquerinhas a cada 1 mês, clientes a cada 1 mês e aniversário 1 semana antes. Passado o prazo desde o último contato, a paquerinha aparece no aviso da tela Paquerinhas e o cliente no filtro \u{201C}Hora de falar\u{201D}; cada um pode ter o seu prazo no cadastro. Os aniversários chegando aparecem no topo da tela Aniversários e no número ao lado dela. O app não manda notificações.")
+        }
+    }
+
+    private var appearanceCard: some View {
+        Card(title: "Aparência") { EmptyView() } content: {
+            row("Tema") {
+                Picker("Tema", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+            note("O botão de lua e sol na barra (⇧⌘L) troca na hora. \u{201C}Igual ao Mac\u{201D} volta a seguir o sistema.")
+        }
+    }
+
+    private var cloudCard: some View {
+        Card(title: "iCloud") { EmptyView() } content: {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "icloud")
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 22)
+                    Text("Guardar no iCloud")
+                    Button {
+                        isShowingCloudInfo.toggle()
+                    } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Vantagens e onde os dados ficam")
+                    .accessibilityLabel("Sobre o iCloud")
+                    .accessibilityIdentifier("settings.icloudInfo")
+                    .popover(isPresented: $isShowingCloudInfo, arrowEdge: .bottom) {
+                        CloudInfoView()
+                    }
+                    Spacer()
+                    Toggle("Guardar no iCloud", isOn: $cloudEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        // Builds without iCloud: it can't be turned on (only off, if it ever was).
+                        .disabled(!CloudSync.buildSupportsCloud && !cloudEnabled)
+                        .accessibilityIdentifier("settings.icloud")
+                }
+                .padding(.vertical, 8)
+                if case .waitingForRestart = cloudStatus {
+                    Divider()
+                    row("Vale quando o app abrir de novo") {
+                        Button("Fechar o app agora") { NSApp.terminate(nil) }
+                            .accessibilityIdentifier("settings.icloudQuit")
+                    }
+                }
+            }
+            note(CloudSync.message(for: cloudStatus))
+                .accessibilityIdentifier("settings.icloudStatus")
+        }
+    }
+
+    private var backupCard: some View {
+        Card(title: "Backup") { EmptyView() } content: {
+            row("Arquivo de backup") {
+                HStack {
+                    Button("Exportar…", action: exportBackup)
+                    Button("Restaurar…") { isImporting = true }
+                }
+            }
+            note("Os dados ficam só neste Mac. Exporte um backup com frequência e guarde numa pasta segura, como o Dropbox.")
+        }
+    }
+
+    // MARK: Pieces
+
+    /// One line of a card: the setting on the left, its control on the right.
+    /// `indented` lines a follow-up setting up with the text of an iconed line above it.
+    private func row<Control: View>(_ title: String, icon: SectionIconKind? = nil, indented: Bool = false,
+                                    @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 10) {
+            if let icon {
+                SectionIcon(kind: icon, size: 18).frame(width: 22)
+            } else if indented {
+                Color.clear.frame(width: 22, height: 1)
+            }
+            Text(title)
+            Spacer(minLength: 16)
+            control()
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func intervalPicker(_ title: String, selection: Binding<Int>) -> some View {
         Picker(title, selection: selection) {
             ForEach(ReminderInterval.options, id: \.self) { Text(ReminderInterval.title($0)).tag($0) }
         }
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var today: String {

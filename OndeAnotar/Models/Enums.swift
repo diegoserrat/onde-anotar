@@ -27,13 +27,6 @@ enum ClientStage: String, CaseIterable, Identifiable, Codable, Sendable {
         case .prospect: "Nova paquerinha"
         }
     }
-
-    var systemImage: String {
-        switch self {
-        case .client: "person.2"
-        case .prospect: "sparkles"
-        }
-    }
 }
 
 /// The consultancy's three audiences, as listed on Marina's website.

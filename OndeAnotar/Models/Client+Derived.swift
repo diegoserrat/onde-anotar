@@ -60,6 +60,17 @@ extension Client {
         isProspect ? "Paquerinha · \(name)" : "Nº \(number) · \(name)"
     }
 
+    /// Came by referral of the responsible client (every prospect does).
+    var cameByReferral: Bool {
+        responsibleClient != nil && (origin.trimmed.isEmpty || ClientOrigins.isReferral(origin))
+    }
+
+    /// "De onde veio" as shown: a referral names who referred ("Indicação · Nº 30 · Ana").
+    var originDescription: String {
+        guard cameByReferral, let responsible = responsibleClient else { return origin }
+        return "\(ClientOrigins.referral) · \(responsible.reference)"
+    }
+
     /// "Cliente nº 30" or "Paquerinha".
     var stageDescription: String {
         isProspect ? "Paquerinha" : "Cliente nº \(number)"

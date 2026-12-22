@@ -65,7 +65,7 @@ struct BirthdaysView: View {
             if rows.isEmpty {
                 ContentUnavailableView(
                     "Nenhum aniversário cadastrado",
-                    systemImage: "birthday.cake",
+                    section: .birthdays,
                     description: Text("Informe a data de aniversário no cadastro do cliente.")
                 )
             } else {
@@ -138,9 +138,13 @@ private struct BirthdayAlert: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: upcoming.isEmpty ? "checkmark.circle" : "birthday.cake.fill")
-                .font(.title2)
-                .foregroundStyle(upcoming.isEmpty ? Color.secondary : Color.emphasis)
+            if upcoming.isEmpty {
+                Image(systemName: "checkmark.circle")
+                    .font(.title2)
+                    .foregroundStyle(Color.secondary)
+            } else {
+                AnimatedSectionIcon(kind: .birthdays, size: 26)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Text(upcoming.isEmpty ? "Nenhum aniversário chegando" : "Aniversários chegando")
                     .font(.headline)
